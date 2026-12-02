@@ -1,0 +1,164 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../core/app_settings.dart';
+import '../../data/youtube/youtube_repository.dart';
+import '../../player/player_providers.dart';
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsProvider);
+    final bg = ref.watch(backgroundStatusProvider).value;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajustes')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          const _Header('YouTube'),
+          const _YtDlpTile(),
+          const _Header('Reproducción en segundo plano'),
+          ListTile(
+            leading: const Icon(LucideIcons.batteryCharging),
+            title: const Text('Que la música no se corte'),
+            subtitle: Text(bg == null
+                ? 'Comprobando…'
+                : bg.allOk
+                    ? 'Todo listo'
+                    : 'Falta ajustar la batería${bg.device.isXiaomi ? ' o el inicio automático' : ''}'),
+            trailing: Icon(
+              bg?.allOk == true ? LucideIcons.circleCheck : LucideIcons.circleAlert,
+              color: bg?.allOk == true ? AppColors.accent : AppColors.warn,
+            ),
+            onTap: () => context.push('/ajustes/bateria'),
+          ),
+          const _Header('Rendimiento'),
+          SwitchListTile(
+            secondary: const Icon(LucideIcons.zap),
+            title: const Text('Precargar el primer resultado'),
+            subtitle: const Text(
+                'Al buscar, prepara en segundo plano el primer resultado para que empiece antes. '
+                'Usa un poco más de batería y datos.'),
+            value: settings.prefetchSearch,
+            onChanged: ref.read(appSettingsProvider.notifier).setPrefetchSearch,
+          ),
+          const _StartTimings(),
+          const _Header('Información'),
+          ListTile(
+            leading: const Icon(LucideIcons.info),
+            title: const Text('Acerca de y aviso legal'),
+            subtitle: const Text('Versión, licencia y uso responsable'),
+            onTap: () => context.push('/ajustes/acerca'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
+        child: Text(text.toUpperCase(),
+            style: const TextStyle(
+                fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: AppColors.accent)),
+      );
+}
+
+class _YtDlpTile extends ConsumerWidget {
+  const _YtDlpTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.read(youtubeRepositoryProvider);
+    return ValueListenableBuilder<YtDlpStatus>(
+      valueListenable: repo.status,
+      builder: (context, s, _) {
+        final last = s.lastCheck;
+        final when = last == null
+            ? 'nunca'
+            : '${last.day}/${last.month}/${last.year} ${last.hour}:${last.minute.toString().padLeft(2, '0')}';
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Card(
+            color: AppColors.surface2,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.version ?? 'yt-dlp', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'YouTube cambia seguido. Si algo deja de sonar, actualiza.\n'
+                    'Última comprobación: $when${s.lastResult == null ? '' : ' · ${s.lastResult}'}',
+                    style: const TextStyle(color: AppColors.textDim, fontSize: 13, height: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: s.updating
+                          ? null
+                          : () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              try {
+                                final r = await repo.updateYtDlp();
+                                messenger.showSnackBar(SnackBar(content: Text(r)));
+                              } catch (e) {
+                                messenger.showSnackBar(SnackBar(content: Text('No se pudo actualizar: $e')));
+                              }
+                            },
+                      icon: s.updating
+                          ? const SizedBox(
+                              width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(LucideIcons.refreshCw, size: 18),
+                      label: Text(s.updating ? 'Actualizando…' : 'Actualizar YouTube (yt-dlp)'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StartTimings extends ConsumerWidget {
+  const _StartTimings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timings = ref.watch(startTimingsProvider).value ?? const [];
+    return ExpansionTile(
+      leading: const Icon(LucideIcons.timer),
+      title: const Text('Tiempos de inicio'),
+      subtitle: Text(timings.isEmpty
+          ? 'Aún no hay datos'
+          : 'Última: ${(timings.first.elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s'),
+      children: [
+        for (final t in timings)
+          ListTile(
+            dense: true,
+            title: Text(t.track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(t.source.label),
+            trailing: Text('${(t.elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+      ],
+    );
+  }
+}

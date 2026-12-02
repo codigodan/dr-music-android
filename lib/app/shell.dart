@@ -1,0 +1,119 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/app_settings.dart';
+import '../player/player_providers.dart';
+import '../widgets/legal_notice.dart';
+import '../widgets/mini_player.dart';
+import 'theme.dart';
+
+/// Estructura principal: contenido + mini reproductor + barra inferior.
+class AppShell extends ConsumerStatefulWidget {
+  const AppShell({super.key, required this.shell});
+  final StatefulNavigationShell shell;
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  StreamSubscription<String>? _errors;
+
+  @override
+  void initState() {
+    super.initState();
+    _errors = ref.read(audioHandlerProvider).errors.listen((m) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!ref.read(appSettingsProvider).legalAccepted) {
+        showLegalDialog(context, ref.read(appSettingsProvider.notifier).acceptLegal);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _errors?.cancel();
+    super.dispose();
+  }
+
+  /// La primera vez que suena algo en un Xiaomi sin ajustar, se ofrece la guía.
+  Future<void> _maybeOfferBatteryGuide() async {
+    final settings = ref.read(appSettingsProvider);
+    if (settings.batteryPromptShown) return;
+    final status = await ref.read(backgroundStatusProvider.future);
+    if (!mounted || !status.device.isXiaomi || status.allOk) return;
+    ref.read(appSettingsProvider.notifier).markBatteryPromptShown();
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(LucideIcons.batteryCharging, color: AppColors.accent, size: 32),
+              const SizedBox(height: 12),
+              const Text('¿Escuchas con la pantalla apagada?',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              const Text(
+                'HyperOS puede cerrar DR Music para ahorrar batería y cortar la música. '
+                'Ajústalo en 1 minuto para que eso no pase.',
+                style: TextStyle(color: AppColors.textDim, height: 1.45),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ahora no')),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      context.push('/ajustes/bateria');
+                    },
+                    child: const Text('Ajustar'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(mediaItemProvider, (prev, next) {
+      if (prev?.value == null && next.value != null) _maybeOfferBatteryGuide();
+    });
+    final shell = widget.shell;
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const MiniPlayer(),
+          NavigationBar(
+            selectedIndex: shell.currentIndex,
+            onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+            destinations: const [
+              NavigationDestination(icon: Icon(LucideIcons.house), label: 'Inicio'),
+              NavigationDestination(icon: Icon(LucideIcons.search), label: 'Buscar'),
+              NavigationDestination(icon: Icon(LucideIcons.library), label: 'Biblioteca'),
+              NavigationDestination(icon: Icon(LucideIcons.settings), label: 'Ajustes'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

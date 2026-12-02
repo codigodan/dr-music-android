@@ -1,0 +1,194 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../core/app_settings.dart';
+import '../../core/format.dart';
+
+/// Géneros iniciales del escritorio, con sus degradados.
+const _genres = <(String, List<Color>)>[
+  ('Salsa', [Color(0xFF6D5DFC), Color(0xFFF0457A)]),
+  ('Reguetón', [Color(0xFF1B6FB5), AppColors.accent]),
+  ('Vallenato', [Color(0xFF0F766E), AppColors.accent]),
+  ('Electrónica', [Color(0xFF7C3AED), Color(0xFF22A6F2)]),
+  ('Popular', [Color(0xFF2B5876), Color(0xFF4E4376)]),
+  ('Pop', [Color(0xFF0F4C81), Color(0xFF22A6F2), Color(0xFF7DD3FC)]),
+  ('Rap', [Color(0xFF2B3340), Color(0xFF4A5568)]),
+  ('Rock en español', [Color(0xFF5B4CF0), AppColors.like]),
+];
+
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bg = ref.watch(backgroundStatusProvider).value;
+    final recent = ref.watch(appSettingsProvider.select((s) => s.recentSearches));
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverSafeArea(
+            bottom: false,
+            sliver: SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+                child: Row(
+                  children: [
+                    const _Logo(),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        greeting(),
+                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (bg != null && bg.device.isXiaomi && !bg.allOk)
+            SliverToBoxAdapter(child: _BatteryCard(onTap: () => context.push('/ajustes/bateria'))),
+          const SliverToBoxAdapter(child: _SectionTitle('Explorar')),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverGrid.count(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 2.3,
+              children: [
+                for (final (name, colors) in _genres)
+                  _GenreTile(name: name, colors: colors, onTap: () => _search(context, name)),
+              ],
+            ),
+          ),
+          if (recent.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: _SectionTitle('Búsquedas recientes')),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final q in recent.take(8))
+                      ActionChip(
+                        avatar: const Icon(LucideIcons.history, size: 16, color: AppColors.textDim),
+                        label: Text(q),
+                        onPressed: () => _search(context, q),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
+      ),
+    );
+  }
+
+  void _search(BuildContext context, String q) => context.go('/buscar?q=${Uri.encodeQueryComponent(q)}');
+}
+
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(gradient: AppColors.logoGradient, borderRadius: BorderRadius.circular(9)),
+      child: const Icon(LucideIcons.music, color: Colors.white, size: 22),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+        child: Text(text, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+      );
+}
+
+class _GenreTile extends StatelessWidget {
+  const _GenreTile({required this.name, required this.colors, required this.onTap});
+
+  final String name;
+  final List<Color> colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Text(name,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BatteryCard extends StatelessWidget {
+  const _BatteryCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Material(
+        color: AppColors.accentSoft,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          onTap: onTap,
+          child: const Padding(
+            padding: EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(LucideIcons.batteryCharging, color: AppColors.accent),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Evita que la música se corte',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      SizedBox(height: 2),
+                      Text('Tu Xiaomi cierra apps en segundo plano. Ajústalo en 1 minuto.',
+                          style: TextStyle(color: AppColors.textDim, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                Icon(LucideIcons.chevronRight, color: AppColors.textDim),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,116 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../player/player_providers.dart';
+import '../system/system_channel.dart';
+
+/// Ajustes guardados en el celular.
+class AppSettings {
+  const AppSettings({
+    required this.prefetchSearch,
+    required this.legalAccepted,
+    required this.autostartDone,
+    required this.batteryPromptShown,
+    required this.recentSearches,
+  });
+
+  /// Precargar el primer resultado de cada búsqueda.
+  final bool prefetchSearch;
+  final bool legalAccepted;
+
+  /// El usuario marcó que activó el inicio automático (Android no permite comprobarlo).
+  final bool autostartDone;
+  final bool batteryPromptShown;
+  final List<String> recentSearches;
+
+  AppSettings copyWith({
+    bool? prefetchSearch,
+    bool? legalAccepted,
+    bool? autostartDone,
+    bool? batteryPromptShown,
+    List<String>? recentSearches,
+  }) =>
+      AppSettings(
+        prefetchSearch: prefetchSearch ?? this.prefetchSearch,
+        legalAccepted: legalAccepted ?? this.legalAccepted,
+        autostartDone: autostartDone ?? this.autostartDone,
+        batteryPromptShown: batteryPromptShown ?? this.batteryPromptShown,
+        recentSearches: recentSearches ?? this.recentSearches,
+      );
+}
+
+class AppSettingsNotifier extends Notifier<AppSettings> {
+  static const _kPrefetch = 'settings.prefetchSearch';
+  static const _kLegal = 'settings.legalAccepted';
+  static const _kAutostart = 'settings.autostartDone';
+  static const _kBatteryPrompt = 'settings.batteryPromptShown';
+  static const _kRecent = 'search.recent';
+
+  @override
+  AppSettings build() {
+    final p = ref.watch(prefsProvider);
+    return AppSettings(
+      prefetchSearch: p.getBool(_kPrefetch) ?? true,
+      legalAccepted: p.getBool(_kLegal) ?? false,
+      autostartDone: p.getBool(_kAutostart) ?? false,
+      batteryPromptShown: p.getBool(_kBatteryPrompt) ?? false,
+      recentSearches: p.getStringList(_kRecent) ?? const [],
+    );
+  }
+
+  void setPrefetchSearch(bool v) {
+    ref.read(prefsProvider).setBool(_kPrefetch, v);
+    state = state.copyWith(prefetchSearch: v);
+  }
+
+  void acceptLegal() {
+    ref.read(prefsProvider).setBool(_kLegal, true);
+    state = state.copyWith(legalAccepted: true);
+  }
+
+  void setAutostartDone(bool v) {
+    ref.read(prefsProvider).setBool(_kAutostart, v);
+    state = state.copyWith(autostartDone: v);
+  }
+
+  void markBatteryPromptShown() {
+    ref.read(prefsProvider).setBool(_kBatteryPrompt, true);
+    state = state.copyWith(batteryPromptShown: true);
+  }
+
+  void addRecentSearch(String q) {
+    final list = [q, ...state.recentSearches.where((s) => s.toLowerCase() != q.toLowerCase())].take(10).toList();
+    ref.read(prefsProvider).setStringList(_kRecent, list);
+    state = state.copyWith(recentSearches: list);
+  }
+
+  void removeRecentSearch(String q) {
+    final list = state.recentSearches.where((s) => s != q).toList();
+    ref.read(prefsProvider).setStringList(_kRecent, list);
+    state = state.copyWith(recentSearches: list);
+  }
+}
+
+final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettings>(AppSettingsNotifier.new);
+
+/// Estado de lo necesario para que la música no se corte en segundo plano.
+class BackgroundStatus {
+  const BackgroundStatus({required this.device, required this.notifications, required this.autostartDone});
+
+  final DeviceInfo device;
+  final bool notifications;
+  final bool autostartDone;
+
+  bool get batteryOk => device.ignoringBatteryOptimizations;
+
+  /// Todo listo (en Xiaomi también cuenta el inicio automático).
+  bool get allOk => notifications && batteryOk && (!device.isXiaomi || autostartDone);
+}
+
+/// Se recalcula con ref.invalidate al volver a la app desde los ajustes del sistema.
+final backgroundStatusProvider = FutureProvider<BackgroundStatus>((ref) async {
+  final autostart = ref.watch(appSettingsProvider.select((s) => s.autostartDone));
+  final device = await SystemChannel.info();
+  final notif = await Permission.notification.isGranted;
+  return BackgroundStatus(device: device, notifications: notif, autostartDone: autostart);
+});
