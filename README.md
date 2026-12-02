@@ -2,7 +2,8 @@
 
 Reproductor de música **gratis y de código abierto** para Android. Es la versión móvil de
 DR Music Free para escritorio, hecha en Flutter. Busca y reproduce música de YouTube
-directamente desde el celular, sin servidor y sin anuncios.
+directamente desde el celular con [yt-dlp](https://github.com/yt-dlp/yt-dlp), sin servidor y sin
+anuncios.
 
 > **Estado:** en desarrollo (fase 1 de 5).
 
@@ -10,11 +11,11 @@ directamente desde el celular, sin servidor y sin anuncios.
 
 | Fase | Funciones | Estado |
 |---|---|---|
-| F1 | Buscar en YouTube y reproducir con música en segundo plano; controles en la notificación y en la pantalla de bloqueo; cola, aleatorio y repetir | En curso |
-| F2 | Biblioteca, listas de reproducción, favoritas, historial y mixes automáticos | Pendiente |
-| F3 | Descargas (M4A/AAC, u Opus si no hay M4A) y música local del celular | Pendiente |
+| F1 | Buscar y reproducir desde YouTube con yt-dlp, música en segundo plano, controles en la notificación y en la pantalla de bloqueo, botón "Actualizar YouTube (yt-dlp)" y guía de batería para Xiaomi/HyperOS | En curso |
+| F2 | Música local del celular, biblioteca, listas de reproducción, favoritas, historial y mixes automáticos | Pendiente |
+| F3 | Descargas (M4A/AAC, u Opus si no hay M4A) y radio por países ([Radio Browser](https://www.radio-browser.info)) | Pendiente |
 | F4 | Letras sincronizadas (LRCLIB) y modo karaoke | Pendiente |
-| F5 | Diseño final, bienvenida con nombre, fondos personalizados y APK firmado | Pendiente |
+| F5 | Diseño final, bienvenida con nombre, fondos personalizados, APK firmado y publicación | Pendiente |
 
 ## Instalación
 
@@ -34,10 +35,14 @@ flutter build apk      # APK de prueba
 
 ## Tecnologías
 
-Flutter · [youtube_explode_dart](https://pub.dev/packages/youtube_explode_dart) ·
-[just_audio](https://pub.dev/packages/just_audio) ·
-[audio_service](https://pub.dev/packages/audio_service) ·
-[Riverpod](https://riverpod.dev) · [LRCLIB](https://lrclib.net) (letras)
+- [Flutter](https://flutter.dev): interfaz.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) dentro de la app mediante
+  [youtubedl-android](https://github.com/yausername/youtubedl-android) (incluye Python y QuickJS).
+  Se puede actualizar desde Ajustes con "Actualizar YouTube (yt-dlp)".
+- [just_audio](https://pub.dev/packages/just_audio) y [audio_service](https://pub.dev/packages/audio_service):
+  reproducción en segundo plano.
+- [Riverpod](https://riverpod.dev): estado de la app.
+- [LRCLIB](https://lrclib.net): letras. [Radio Browser](https://www.radio-browser.info): emisoras de radio.
 
 ## Aviso legal
 
@@ -50,9 +55,12 @@ no cobra nada y no recoge datos de los usuarios.
   Cada usuario es responsable del uso que le dé a la aplicación.
 - Las letras provienen de LRCLIB y pertenecen a sus autores; solo se muestran para uso personal.
 - Este proyecto no está afiliado, patrocinado ni respaldado por YouTube ni Google.
-- Solo trabaja con YouTube y con la música local del celular. No admite otros servicios de
-  streaming.
+- Solo trabaja con YouTube, con la música local del celular y con emisoras de radio públicas
+  (Radio Browser). No descarga de otros servicios de streaming.
 
 ## Licencia
 
-[MIT](LICENSE) © 2026 Código Dan
+© 2026 Código Dan. Distribuido bajo la licencia
+[GNU General Public License v3.0](LICENSE) (GPL-3.0), porque usa youtubedl-android, que es GPL-3.0.
+Puedes usar, estudiar, modificar y compartir este programa, siempre que las versiones que
+distribuyas sigan siendo GPL-3.0 e incluyan su código fuente.

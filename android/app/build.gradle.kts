@@ -27,6 +27,20 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // yt-dlp (Python) solo se incluye para estas arquitecturas.
+        // Prueba F1: solo arm64 (Redmi Note 15). En F5 se generan APK por arquitectura.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    // youtubedl-android necesita que las librerías nativas (Python, QuickJS)
+    // se extraigan al instalar la app.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {
@@ -46,4 +60,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // yt-dlp + Python + QuickJS para Android (GPL-3.0)
+    // https://github.com/yausername/youtubedl-android
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
 }
