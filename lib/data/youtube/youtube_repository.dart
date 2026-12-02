@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -51,7 +50,6 @@ class YoutubeRepository {
 
   static const _maxBackground = 2;
   int _backgroundRunning = 0;
-  final _backgroundWaiters = Queue<Completer<void>>();
 
   /// Estado de yt-dlp para Ajustes.
   final status = ValueNotifier(const YtDlpStatus());
@@ -140,7 +138,14 @@ class YoutubeRepository {
       return (cached, _prefetched.contains(id) ? StreamSource.prefetchDone : StreamSource.memory);
     }
     final running = _inflight[id];
-    if (running != null) return (await running, StreamSource.prefetchWaiting);
+    if (running != null) {
+      _promote(id);
+      try {
+        return (await running, StreamSource.prefetchWaiting);
+      } catch (_) {
+        // La precarga falló o se canceló: se resuelve de nuevo.
+      }
+    }
     return (await _start(id, background: false), StreamSource.ytdlp);
   }
 
@@ -148,7 +153,10 @@ class YoutubeRepository {
   void prefetch(String id) {
     final cached = _cache[id];
     if ((cached != null && cached.isFresh) || _inflight.containsKey(id)) return;
-    _start(id, background: true).then((_) => _prefetched.add(id), onError: (_) {});
+    _start(id, background: true).then<void>(
+      (_) => _prefetched.add(id),
+      onError: (Object _) {}, // falló o se canceló: no importa, es solo una precarga
+    );
   }
 
   /// Olvida el enlace de [id] (por ejemplo, si YouTube respondió 403).
@@ -167,7 +175,9 @@ class YoutubeRepository {
   Future<ResolvedStream> _start(String id, {required bool background}) {
     final f = () async {
       await _updating;
-      if (background) await _acquireBackgroundSlot();
+      // Una precarga espera cupo; si el usuario la pide, se adelanta sin cupo.
+      final holdsSlot = background ? await _acquireBackgroundSlot(id) : false;
+      if (background && holdsSlot) _runningBackground.add(id);
       final sw = Stopwatch()..start();
       try {
         final s = await _yt.resolve(id);
@@ -176,7 +186,8 @@ class YoutubeRepository {
         _save();
         return s;
       } finally {
-        if (background) _releaseBackgroundSlot();
+        _runningBackground.remove(id);
+        if (holdsSlot) _releaseBackgroundSlot();
       }
     }();
     _inflight[id] = f;
@@ -184,22 +195,47 @@ class YoutubeRepository {
     return f;
   }
 
-  Future<void> _acquireBackgroundSlot() async {
+  /// Precargas que esperan cupo (id → completer). Completar con `true` = usa cupo.
+  final _waiting = <String, Completer<bool>>{};
+  final _runningBackground = <String>{};
+  final _promoted = <String>{};
+
+  Future<bool> _acquireBackgroundSlot(String id) {
     if (_backgroundRunning < _maxBackground) {
       _backgroundRunning++;
-      return;
+      return Future.value(true);
     }
-    final c = Completer<void>();
-    _backgroundWaiters.add(c);
-    await c.future; // el cupo se transfiere al liberar
+    final c = Completer<bool>();
+    _waiting[id] = c;
+    return c.future;
   }
 
   void _releaseBackgroundSlot() {
-    if (_backgroundWaiters.isNotEmpty) {
-      _backgroundWaiters.removeFirst().complete();
+    if (_waiting.isNotEmpty) {
+      final id = _waiting.keys.first;
+      _waiting.remove(id)!.complete(true); // el cupo pasa a la siguiente
     } else {
       _backgroundRunning--;
     }
+  }
+
+  /// El usuario pidió [id]: si estaba en la fila de precargas, arranca ya.
+  void _promote(String id) {
+    _promoted.add(id); // si ya estaba corriendo, que no se cancele
+    _waiting.remove(id)?.complete(false);
+  }
+
+  /// Nueva cola: cancela las precargas que ya no sirven (en fila o corriendo),
+  /// para que no le quiten procesador a la canción pedida.
+  void retainPrefetches(Set<String> keep) {
+    for (final id in _waiting.keys.where((id) => !keep.contains(id)).toList()) {
+      _waiting.remove(id)!.completeError(const _Cancelled());
+    }
+    for (final id in _runningBackground.where((id) => !keep.contains(id) && !_promoted.contains(id)).toList()) {
+      debugPrint('DRTIME precarga cancelada $id');
+      unawaited(_yt.cancel(id));
+    }
+    _promoted.retainAll(keep);
   }
 
   Timer? _saveTimer;
@@ -212,4 +248,8 @@ class YoutubeRepository {
       } catch (_) {}
     });
   }
+}
+
+class _Cancelled implements Exception {
+  const _Cancelled();
 }

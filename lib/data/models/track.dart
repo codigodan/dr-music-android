@@ -21,9 +21,15 @@ class Track {
     var artist = (e['channel'] ?? e['uploader'] ?? '') as String;
     // Los canales automáticos de YouTube Music terminan en " - Topic".
     if (artist.endsWith(' - Topic')) artist = artist.substring(0, artist.length - 8);
+    final title = (e['title'] ?? 'Sin título') as String;
+    // Sin canal: se toma de "Artista - Canción" en el título.
+    if (artist.isEmpty) {
+      final dash = RegExp(r'\s[-–—]\s').firstMatch(title);
+      if (dash != null) artist = title.substring(0, dash.start).trim();
+    }
     return Track(
       id: e['id'] as String,
-      title: (e['title'] ?? 'Sin título') as String,
+      title: title,
       artist: artist.isEmpty ? 'Artista desconocido' : artist,
       duration: seconds == null || seconds <= 0 ? null : Duration(seconds: seconds),
     );

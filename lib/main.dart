@@ -12,6 +12,7 @@ import 'app/theme.dart';
 import 'data/youtube/youtube_repository.dart';
 import 'data/youtube/ytdlp.dart';
 import 'dev/autotest.dart';
+import 'dev/autotest_cold.dart';
 import 'player/dr_audio_handler.dart';
 import 'player/player_providers.dart';
 
@@ -23,6 +24,11 @@ Future<void> main() async {
   ));
 
   final prefs = await SharedPreferences.getInstance();
+  if (autotestEnabled) {
+    // La prueba automática no debe abrir los diálogos de primera vez.
+    await prefs.setBool('settings.legalAccepted', true);
+    await prefs.setBool('settings.batteryPromptShown', true);
+  }
   final repo = YoutubeRepository(YtDlp(), prefs);
   await repo.init();
   // El yt-dlp incluido en el APK envejece: se actualiza al arrancar (máx. 1 vez al día).
@@ -53,7 +59,11 @@ Future<void> main() async {
     ],
     child: const DrMusicApp(),
   ));
-  if (autotestEnabled) unawaited(runAutotest(handler, repo, prefs));
+  if (const String.fromEnvironment('DIAG') == 'frio') {
+    unawaited(runColdDiagnostic());
+  } else if (autotestEnabled) {
+    unawaited(runAutotest(handler, repo, prefs));
+  }
 }
 
 class DrMusicApp extends StatelessWidget {

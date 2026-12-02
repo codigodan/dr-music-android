@@ -86,7 +86,7 @@ Future<void> runAutotest(DrAudioHandler h, YoutubeRepository repo, SharedPrefere
 
   // D) Buscar, mirar la lista 8 s y tocar el primero (precarga especulativa activa).
   sw.reset();
-  final r2 = await repo.search('Diomedes Diaz');
+  final r2 = await repo.search('Hector Lavoe');
   _log('búsqueda 2: ${sw.elapsedMilliseconds} ms');
   repo.prefetch(r2.first.id); // lo mismo que hace la pantalla Buscar
   await Future.delayed(const Duration(seconds: 8));
@@ -95,7 +95,7 @@ Future<void> runAutotest(DrAudioHandler h, YoutubeRepository repo, SharedPrefere
   _log('D primer resultado tras 8 s mirando: ${_fmt(await _waitStart(h, n))}');
 
   // E) Lo mismo sin esperar (tocar apenas aparecen los resultados).
-  final r3 = await repo.search('Grupo Niche');
+  final r3 = await repo.search('Juanes');
   repo.prefetch(r3.first.id);
   n = h.startTimings.value.length;
   unawaited(h.playTracks(r3, 0));

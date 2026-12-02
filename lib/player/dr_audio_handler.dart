@@ -37,7 +37,10 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   final YoutubeRepository _repo;
-  final _player = AudioPlayer(useProxyForRequestHeaders: false);
+  // Las peticiones de audio pasan por el proxy local de just_audio (cliente HTTP
+  // de Dart). Medido en el Redmi: sin proxy, ~1 de cada 4 arranques se quedaba
+  // ~8 s esperando una conexión reutilizada ya cerrada; con proxy, 10 de 10 en < 2,1 s.
+  final _player = AudioPlayer(useProxyForRequestHeaders: true);
 
   List<Track> _tracks = []; // orden de reproducción actual
   List<Track> _original = []; // orden antes de mezclar
@@ -135,6 +138,8 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       _index = start;
     }
     _publishQueue();
+    // Las precargas de la lista anterior ya no sirven.
+    _repo.retainPrefetches({for (var k = 0; k <= 2 && _index + k < _tracks.length; k++) _tracks[_index + k].id});
     await _playIndex(_index);
   }
 

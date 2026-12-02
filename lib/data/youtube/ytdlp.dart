@@ -21,11 +21,24 @@ class YtDlpException implements Exception {
   bool get isNetwork =>
       message.contains('Unable to download') ||
       message.contains('Failed to resolve') ||
+      message.contains('No address associated') ||
+      message.contains('Temporary failure in name resolution') ||
       message.contains('timed out') ||
       message.contains('Network is unreachable');
 
+  bool get isUnavailable =>
+      message.contains('Video unavailable') || message.contains('Private video') || message.contains('removed');
+
+  /// Mensaje para mostrar en la app.
   @override
-  String toString() => message;
+  String toString() {
+    if (isNetwork) return 'Sin conexión a internet. Revisa tu Wi-Fi o tus datos e intenta de nuevo.';
+    if (isUnavailable) return 'Este video no está disponible.';
+    if (message.contains('Sign in') || message.contains('403')) {
+      return 'YouTube rechazó la solicitud. Prueba "Actualizar YouTube (yt-dlp)" en Ajustes.';
+    }
+    return message;
+  }
 }
 
 /// Enlace de audio listo para reproducir.
@@ -117,6 +130,13 @@ class YtDlp {
   Future<ResolvedStream> resolve(String id) async {
     final out = await _call<String>('resolve', {'id': id});
     return ResolvedStream.fromYtDlp(jsonDecode(out!) as Map<String, dynamic>);
+  }
+
+  /// Detiene la resolución en curso de [id] (precargas que ya no sirven).
+  Future<void> cancel(String id) async {
+    try {
+      await _ch.invokeMethod('cancel', {'processId': 'resolve_$id'});
+    } catch (_) {}
   }
 
   /// Actualiza yt-dlp al último estable. Devuelve (estado, versión).
