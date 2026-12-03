@@ -22,6 +22,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   StreamSubscription<String>? _errors;
+  StreamSubscription<String>? _downloads;
 
   @override
   void initState() {
@@ -29,6 +30,15 @@ class _AppShellState extends ConsumerState<AppShell> {
     _errors = ref.read(audioHandlerProvider).errors.listen((m) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    });
+    // Avisos de descargas (terminada / error), salvo cuando se ve la pantalla de Descargas.
+    _downloads = ref.read(downloadManagerProvider).messages.stream.listen((m) {
+      if (!mounted) return;
+      final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri.path;
+      if (here == '/biblioteca/descargas' && m.startsWith('Descargada')) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!ref.read(appSettingsProvider).legalAccepted) {
@@ -40,6 +50,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _errors?.cancel();
+    _downloads?.cancel();
     super.dispose();
   }
 

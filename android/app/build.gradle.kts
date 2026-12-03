@@ -40,6 +40,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // El módulo FFmpeg trae otras arquitecturas que abiFilters no quita.
+            // Mientras se pruebe solo en arm64 se excluyen (en F5: un APK por arquitectura).
+            excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**")
         }
     }
 
@@ -66,4 +69,6 @@ dependencies {
     // yt-dlp + Python + QuickJS para Android (GPL-3.0)
     // https://github.com/yausername/youtubedl-android
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    // FFmpeg para las descargas: M4A estándar con título, artista y carátula
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 }

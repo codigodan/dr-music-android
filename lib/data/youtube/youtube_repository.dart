@@ -14,7 +14,8 @@ enum StreamSource {
   memory('guardado'),
   prefetchDone('precargado'),
   prefetchWaiting('precarga en curso'),
-  ytdlp('yt-dlp');
+  ytdlp('yt-dlp'),
+  local('descargada');
 
   const StreamSource(this.label);
   final String label;
@@ -126,6 +127,13 @@ class YoutubeRepository {
     }();
   }
 
+  /// yt-dlp (para las descargas).
+  YtDlp get ytdlp => _yt;
+
+  /// Se llama cada vez que yt-dlp resuelve un video (la biblioteca guarda los datos
+  /// oficiales de YouTube Music: título, artista y álbum).
+  void Function(String id, ResolvedStream stream)? onResolved;
+
   Future<List<Track>> search(String query) async {
     await _updating;
     return _yt.search(query);
@@ -184,6 +192,7 @@ class YoutubeRepository {
         debugPrint('DRTIME resolver $id: ${sw.elapsedMilliseconds} ms (${background ? 'precarga' : 'al tocar'})');
         _cache[id] = s;
         _save();
+        onResolved?.call(id, s);
         return s;
       } finally {
         _runningBackground.remove(id);

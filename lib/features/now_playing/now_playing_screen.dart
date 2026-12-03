@@ -1,5 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +8,10 @@ import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
+import '../../data/downloads/download_manager.dart';
 import '../../widgets/artwork.dart';
+import '../../widgets/playlist_picker.dart';
+import '../../widgets/track_tile.dart';
 import '../../widgets/preparing_label.dart';
 import 'queue_sheet.dart';
 
@@ -18,7 +22,8 @@ class NowPlayingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = ref.watch(mediaItemProvider).value;
-    final track = item == null ? null : Track.fromMediaItem(item);
+    ref.watch(libraryRevisionProvider);
+    final track = item == null ? null : ref.read(libraryProvider).enrich(Track.fromMediaItem(item));
     final preparing = ref.watch(preparingProvider).value;
 
     return Scaffold(
@@ -43,22 +48,28 @@ class NowPlayingScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   _TopBar(onQueue: () => showQueueSheet(context)),
-                  const Spacer(),
-                  LayoutBuilder(
-                    builder: (_, c) => Hero(
-                      tag: 'artwork',
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                          boxShadow: const [
-                            BoxShadow(color: Color(0x8C000000), blurRadius: 40, offset: Offset(0, 18)),
-                          ],
-                        ),
-                        child: Artwork(track: track, size: c.maxWidth, radius: AppRadius.lg, large: true),
-                      ),
+                  // La carátula ocupa lo que quede, sin desbordar en pantallas bajas.
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (_, c) {
+                        final size = c.maxWidth < c.maxHeight - 32 ? c.maxWidth : c.maxHeight - 32;
+                        return Center(
+                          child: Hero(
+                            tag: 'artwork',
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(AppRadius.lg),
+                                boxShadow: const [
+                                  BoxShadow(color: Color(0x8C000000), blurRadius: 40, offset: Offset(0, 18)),
+                                ],
+                              ),
+                              child: Artwork(track: track, size: size, radius: AppRadius.lg, large: true),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  const Spacer(),
                   _Titles(track: track),
                   const SizedBox(height: 18),
                   preparing != null
@@ -69,7 +80,9 @@ class NowPlayingScreen extends ConsumerWidget {
                       : _SeekBar(duration: item?.duration),
                   const SizedBox(height: 8),
                   const _Controls(),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 8),
+                  if (track != null) _Actions(track: track),
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
@@ -106,12 +119,36 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _Titles extends StatelessWidget {
+class _Titles extends ConsumerWidget {
   const _Titles({required this.track});
   final Track? track;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = track;
+    return Row(
+      children: [
+        Expanded(child: _texts()),
+        if (t != null)
+          IconButton(
+            tooltip: t.liked ? 'Quitar de Tus me gusta' : 'Me gusta',
+            iconSize: 28,
+            icon: AnimatedSwitcher(
+              duration: AppMotion.normal,
+              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+              child: Icon(
+                t.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                key: ValueKey(t.liked),
+                color: t.liked ? AppColors.like : AppColors.textDim,
+              ),
+            ),
+            onPressed: () => ref.read(audioHandlerProvider).toggleLike(t),
+          ),
+      ],
+    );
+  }
+
+  Widget _texts() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -256,6 +293,61 @@ class _Controls extends ConsumerWidget {
             _ => AudioServiceRepeatMode.none,
           }),
         ),
+      ],
+    );
+  }
+}
+
+/// Descargar, añadir a lista y más opciones de la canción actual.
+class _Actions extends ConsumerWidget {
+  const _Actions({required this.track});
+  final Track track;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final task = ref.watch(downloadManagerProvider.select((m) {
+      final x = m.task(track.id);
+      return x == null ? null : (x.status, x.progress.round());
+    }));
+    final (IconData icon, String label, Color color) = track.isDownloaded
+        ? (LucideIcons.circleCheck, 'Descargada', AppColors.accent)
+        : switch (task?.$1) {
+            null => (LucideIcons.download, 'Descargar', AppColors.textDim),
+            DownloadStatus.queued => (LucideIcons.clock, 'En cola', AppColors.textDim),
+            DownloadStatus.downloading =>
+              (LucideIcons.download, task!.$2 > 0 ? '${task.$2} %' : 'Preparando', AppColors.accent),
+            DownloadStatus.processing => (LucideIcons.download, 'Guardando', AppColors.accent),
+            DownloadStatus.failed => (LucideIcons.rotateCw, 'Reintentar', AppColors.danger),
+          };
+    Widget action(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  Icon(icon, size: 22, color: color),
+                  const SizedBox(height: 4),
+                  Text(label, style: TextStyle(fontSize: 12, color: color)),
+                ],
+              ),
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        action(icon, label, color, () {
+          if (track.isDownloaded || (task != null && task.$1 != DownloadStatus.failed)) {
+            context.go('/biblioteca/descargas');
+            Navigator.of(context).maybePop();
+          } else {
+            ref.read(downloadManagerProvider).enqueue([track]);
+          }
+        }),
+        action(LucideIcons.listPlus, 'Añadir a lista', AppColors.textDim, () => showPlaylistPicker(context, ref, [track])),
+        action(LucideIcons.listMusic, 'A continuación', AppColors.textDim, () => showQueueSheet(context)),
+        action(LucideIcons.ellipsis, 'Más', AppColors.textDim, () => showTrackMenu(context, ref, track)),
       ],
     );
   }

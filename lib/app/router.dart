@@ -1,8 +1,12 @@
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/home/home_screen.dart';
+import '../features/library/collection_screens.dart';
+import '../features/library/downloads_screen.dart';
+import '../features/library/history_screen.dart';
+import '../features/library/library_screen.dart';
+import '../features/library/playlist_screen.dart';
 import '../features/now_playing/now_playing_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/about_screen.dart';
@@ -20,14 +24,48 @@ final appRouter = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AppShell(shell: shell),
       branches: [
-        StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const HomeScreen(),
+            routes: [
+              GoRoute(path: 'mix/:id', builder: (_, s) => MixScreen(id: s.pathParameters['id']!)),
+            ],
+          ),
+        ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/buscar',
             builder: (_, state) => SearchScreen(query: state.uri.queryParameters['q']),
           ),
         ]),
-        StatefulShellBranch(routes: [GoRoute(path: '/biblioteca', builder: (_, _) => const _LibraryPlaceholder())]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/biblioteca',
+            builder: (_, _) => const LibraryScreen(),
+            routes: [
+              GoRoute(path: 'megusta', builder: (_, _) => const LikedScreen()),
+              GoRoute(path: 'descargas', builder: (_, _) => const DownloadsScreen()),
+              GoRoute(path: 'historial', builder: (_, _) => const HistoryScreen()),
+              GoRoute(path: 'lista/:id', builder: (_, s) => PlaylistScreen(id: int.parse(s.pathParameters['id']!))),
+              GoRoute(
+                path: 'artistas',
+                builder: (_, _) => const GroupsScreen(kind: 'artistas'),
+                routes: [GoRoute(path: ':name', builder: (_, s) => ArtistScreen(name: s.pathParameters['name']!))],
+              ),
+              GoRoute(
+                path: 'albumes',
+                builder: (_, _) => const GroupsScreen(kind: 'albumes'),
+                routes: [GoRoute(path: ':name', builder: (_, s) => AlbumScreen(name: s.pathParameters['name']!))],
+              ),
+              GoRoute(
+                path: 'generos',
+                builder: (_, _) => const GroupsScreen(kind: 'generos'),
+                routes: [GoRoute(path: ':name', builder: (_, s) => GenreScreen(name: s.pathParameters['name']!))],
+              ),
+            ],
+          ),
+        ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/ajustes',
@@ -57,34 +95,3 @@ final appRouter = GoRouter(
     ),
   ],
 );
-
-/// La biblioteca llega en la F2.
-class _LibraryPlaceholder extends StatelessWidget {
-  const _LibraryPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tu biblioteca')),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.library, size: 40, color: AppColors.textFaint),
-              SizedBox(height: 14),
-              Text('Muy pronto', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              SizedBox(height: 6),
-              Text(
-                'Tu música del celular, listas, favoritas e historial llegan en la próxima versión.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textDim),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

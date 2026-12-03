@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../../core/title_parser.dart';
 import '../models/track.dart';
 
 /// Error de yt-dlp con un mensaje legible.
@@ -51,6 +52,9 @@ class ResolvedStream {
     this.codec,
     this.bitrateKbps,
     this.duration,
+    this.track,
+    this.artist,
+    this.album,
   });
 
   final String url;
@@ -60,6 +64,11 @@ class ResolvedStream {
   final String? codec;
   final double? bitrateKbps;
   final Duration? duration;
+
+  /// Datos de YouTube Music (solo en canciones oficiales): título, artista y álbum reales.
+  final String? track;
+  final String? artist;
+  final String? album;
 
   /// Válido si le quedan al menos 10 minutos.
   bool get isFresh => expiresAt.isAfter(DateTime.now().add(const Duration(minutes: 10)));
@@ -79,6 +88,9 @@ class ResolvedStream {
       codec: j['acodec'] as String?,
       bitrateKbps: (j['abr'] as num?)?.toDouble(),
       duration: (j['duration'] as num?) == null ? null : Duration(seconds: (j['duration'] as num).round()),
+      track: j['track'] as String?,
+      artist: (j['artist'] as String?)?.split(',').map((a) => a.trim()).join(', '),
+      album: j['album'] as String?,
     );
   }
 
@@ -90,6 +102,9 @@ class ResolvedStream {
         'codec': codec,
         'abr': bitrateKbps,
         'duration': duration?.inSeconds,
+        'track': track,
+        'artist': artist,
+        'album': album,
       };
 
   factory ResolvedStream.fromJson(Map<String, dynamic> j) => ResolvedStream(
@@ -100,8 +115,25 @@ class ResolvedStream {
         codec: j['codec'] as String?,
         bitrateKbps: (j['abr'] as num?)?.toDouble(),
         duration: j['duration'] == null ? null : Duration(seconds: j['duration'] as int),
+        track: j['track'] as String?,
+        artist: j['artist'] as String?,
+        album: j['album'] as String?,
       );
 }
+
+/// Resultado de una descarga.
+class DownloadResult {
+  DownloadResult(this.uri, this.size, this.ext, this.track, this.artist, this.album);
+  final String uri;
+  final int size;
+  final String ext;
+  final String? track;
+  final String? artist;
+  final String? album;
+}
+
+/// Progreso de una descarga (0–100) y etapa ("downloading" / "processing").
+typedef DownloadProgress = ({String id, double progress, String stage});
 
 /// Acceso a yt-dlp (youtubedl-android) a través del canal de Kotlin.
 class YtDlp {
@@ -120,10 +152,33 @@ class YtDlp {
   Future<List<Track>> search(String query, {int limit = 20}) async {
     final out = await _call<String>('search', {'query': query, 'limit': limit});
     final j = jsonDecode(out!) as Map<String, dynamic>;
-    return [
+    final tracks = [
       for (final e in (j['entries'] as List? ?? const []).cast<Map<String, dynamic>>())
         // Solo videos (se descartan canales y listas que a veces aparecen).
         if ((e['id'] as String?)?.length == 11) Track.fromYtDlp(e),
+    ];
+    return refineArtists(tracks);
+  }
+
+  /// Videos subidos por terceros ("En Barranquilla Me Quedo. Joe Arroyo" en el canal de un fan):
+  /// si el título nombra a un artista que aparece en otros resultados, ese es el artista.
+  static List<Track> refineArtists(List<Track> tracks) {
+    final counts = <String, int>{};
+    final names = <String, String>{};
+    for (final t in tracks) {
+      final k = normalizeName(t.artist);
+      if (k.isEmpty || t.artist == 'Artista desconocido') continue;
+      counts[k] = (counts[k] ?? 0) + 1;
+      names.putIfAbsent(k, () => t.artist);
+    }
+    final known = [for (final e in counts.entries) if (e.value >= 2) names[e.key]!];
+    if (known.isEmpty) return tracks;
+    return [
+      for (final t in tracks)
+        switch (splitKnownArtist(t.title, known.where((k) => normalizeName(k) != normalizeName(t.artist)))) {
+          final r? => Track(id: t.id, title: r.title, artist: r.artist, duration: t.duration, label: t.label),
+          null => t,
+        },
     ];
   }
 
@@ -138,6 +193,46 @@ class YtDlp {
       await _ch.invokeMethod('cancel', {'processId': 'resolve_$id'});
     } catch (_) {}
   }
+
+  static const _progress = EventChannel('drmusic/ytdlp/progress');
+  Stream<DownloadProgress>? _progressStream;
+
+  Stream<DownloadProgress> get downloadProgress => _progressStream ??= _progress
+      .receiveBroadcastStream()
+      .map((e) => e as Map)
+      .map((e) => (
+            id: e['id'] as String,
+            progress: (e['progress'] as num).toDouble(),
+            stage: (e['stage'] as String?) ?? 'downloading',
+          ))
+      .asBroadcastStream();
+
+  /// Descarga en M4A (u Opus si no hay M4A) con etiquetas y carátula a Música/DR Music Free.
+  Future<DownloadResult> download(String id, {required String title, required String artist}) async {
+    final r = (await _call<Map>('download', {'id': id, 'title': title, 'artist': artist}))!;
+    return DownloadResult(
+      r['uri'] as String,
+      (r['size'] as num).toInt(),
+      r['ext'] as String,
+      r['track'] as String?,
+      r['artist'] as String?,
+      r['album'] as String?,
+    );
+  }
+
+  Future<void> cancelDownload(String id) async {
+    try {
+      await _ch.invokeMethod('cancel', {'processId': 'dl_$id'});
+    } catch (_) {}
+  }
+
+  Future<bool> deleteFile(String uri) async => (await _call<bool>('deleteFile', {'uri': uri})) ?? false;
+  Future<bool> fileExists(String uri) async => (await _call<bool>('fileExists', {'uri': uri})) ?? false;
+
+  /// Notificación de descargas (servicio en primer plano).
+  Future<void> notifyDownloads(String text, int progress) =>
+      _call('downloadsNotify', {'text': text, 'progress': progress});
+  Future<void> stopDownloadsNotification() => _call('downloadsStop');
 
   /// Actualiza yt-dlp al último estable. Devuelve (estado, versión).
   Future<({String status, String? version})> update() async {

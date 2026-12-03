@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
+import '../data/library/library_repository.dart';
 import '../data/models/track.dart';
 import '../data/youtube/youtube_repository.dart';
 
@@ -32,11 +33,18 @@ class StartTiming {
 /// La cola funciona como en el escritorio: lista de origen, aleatorio con la
 /// canción actual primero y repetir (no / todas / una).
 class DrAudioHandler extends BaseAudioHandler with SeekHandler {
-  DrAudioHandler(this._repo) {
+  DrAudioHandler(this._repo, this._library) {
     _init();
   }
 
   final YoutubeRepository _repo;
+  final LibraryRepository _library;
+
+  // Historial: canción en curso y cuándo empezó.
+  Track? _sessionTrack;
+  DateTime? _sessionStart;
+  Duration _sessionMax = Duration.zero;
+  bool _sessionOffline = false;
   // Las peticiones de audio pasan por el proxy local de just_audio (cliente HTTP
   // de Dart). Medido en el Redmi: sin proxy, ~1 de cada 4 arranques se quedaba
   // ~8 s esperando una conexión reutilizada ya cerrada; con proxy, 10 de 10 en < 2,1 s.
@@ -78,6 +86,11 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       final m = mediaItem.value;
       if (d != null && m != null && m.duration != d) mediaItem.add(m.copyWith(duration: d));
     });
+    _player.positionStream.listen((p) {
+      if (_sessionTrack != null && p > _sessionMax) _sessionMax = p;
+    });
+    // Corazón y descargas cambian desde cualquier pantalla: se refleja en la cola y la notificación.
+    _library.changes.listen((_) => _refreshFromLibrary());
     playbackState.add(PlaybackState(
       repeatMode: AudioServiceRepeatMode.none,
       shuffleMode: AudioServiceShuffleMode.none,
@@ -94,6 +107,12 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
         MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
+        if (current != null)
+          MediaControl.custom(
+            androidIcon: current!.liked ? 'drawable/ic_heart_filled' : 'drawable/ic_heart',
+            label: current!.liked ? 'Quitar de Tus me gusta' : 'Me gusta',
+            name: 'like',
+          ),
       ],
       systemActions: const {
         MediaAction.seek,
@@ -128,6 +147,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Reproduce [list] empezando en [start] (la lista pasa a ser la cola).
   Future<void> playTracks(List<Track> list, int start) async {
     if (list.isEmpty) return;
+    list = _library.enrichAll(list);
     _original = List.of(list);
     final first = list[start];
     if (playbackState.value.shuffleMode == AudioServiceShuffleMode.all) {
@@ -145,6 +165,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// "Reproducir después": justo después de la actual.
   void playNext(Track t) {
+    t = _library.enrich(t);
     if (_index < 0) {
       unawaited(playTracks([t], 0));
       return;
@@ -157,6 +178,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// "Añadir a la cola": al final.
   void addToQueue(Track t) {
+    t = _library.enrich(t);
     if (_index < 0) {
       unawaited(playTracks([t], 0));
       return;
@@ -233,10 +255,11 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<void> _playIndex(int i) async {
     if (i < 0 || i >= _tracks.length) return;
+    _endSession(_player.processingState == ProcessingState.completed ? 'ended' : 'skipped');
     final token = ++_loadToken;
     _index = i;
     _retried = false;
-    final t = _tracks[i];
+    final t = _tracks[i] = _library.enrich(_tracks[i]);
     final sw = Stopwatch()..start();
     _wantPlay = true;
     mediaItem.add(t.toMediaItem());
@@ -247,6 +270,21 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _loadAndPlay(Track t, int token, Stopwatch sw, {Duration? startAt}) async {
+    final local = _library.localUri(t.id);
+    if (local != null) {
+      // Descargada: suena al instante y sin internet.
+      try {
+        await _player.setAudioSource(AudioSource.uri(Uri.parse(local)), initialPosition: startAt);
+        if (token != _loadToken) return;
+        _startedOk(t, token, sw, StreamSource.local, offline: true);
+        return;
+      } catch (e) {
+        if (token != _loadToken) return;
+        // El archivo se borró desde otra app: se olvida y suena por internet.
+        debugPrint('DRTIME archivo local no disponible ${t.id}: $e');
+        await _library.clearDownload(t.id);
+      }
+    }
     try {
       final (stream, source) = await _repo.resolve(t.id);
       if (token != _loadToken) return;
@@ -255,13 +293,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
         initialPosition: startAt,
       );
       if (token != _loadToken) return;
-      preparing.add(null);
-      if (_wantPlay) {
-        unawaited(_player.play());
-        unawaited(_measureStart(t, token, sw, source));
-      }
-      _broadcast();
-      _prefetchUpcoming();
+      _startedOk(t, token, sw, source, offline: false);
     } catch (e) {
       if (token != _loadToken) return;
       // Un enlace guardado puede haber caducado: se pide uno nuevo una vez.
@@ -276,6 +308,59 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       errors.add('No se pudo reproducir "${t.title}": $e');
       debugPrint('DRTIME error ${t.id}: $e');
     }
+  }
+
+  void _startedOk(Track t, int token, Stopwatch sw, StreamSource source, {required bool offline}) {
+    preparing.add(null);
+    if (_sessionTrack?.id != t.id) {
+      _sessionTrack = t;
+      _sessionStart = DateTime.now();
+      _sessionMax = Duration.zero;
+    }
+    _sessionOffline = offline;
+    if (_wantPlay) {
+      unawaited(_player.play());
+      unawaited(_measureStart(t, token, sw, source));
+    }
+    _broadcast();
+    _prefetchUpcoming();
+  }
+
+  /// Guarda en el historial la canción que estaba sonando.
+  void _endSession(String reason) {
+    final t = _sessionTrack;
+    final start = _sessionStart;
+    _sessionTrack = null;
+    _sessionStart = null;
+    if (t == null || start == null) return;
+    final listened = reason == 'ended' && t.duration != null ? t.duration! : _sessionMax;
+    unawaited(_library
+        .recordPlay(t, startedAt: start, listened: listened, endReason: reason, offline: _sessionOffline)
+        .catchError((Object e) => debugPrint('historial: $e')));
+  }
+
+  // ---------------------------------------------------------------- biblioteca
+
+  /// Me gusta / quitar de Tus me gusta.
+  Future<bool> toggleLike(Track t) => _library.toggleLike(t);
+
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
+    if (name == 'like' && current != null) await toggleLike(current!);
+  }
+
+  void _refreshFromLibrary() {
+    if (_tracks.isEmpty) return;
+    _tracks = _library.enrichAll(_tracks);
+    _original = _library.enrichAll(_original);
+    final cur = current;
+    if (cur != null) {
+      final m = mediaItem.value;
+      final updated = cur.toMediaItem();
+      mediaItem.add(m?.duration != null && updated.duration == null ? updated.copyWith(duration: m!.duration) : updated);
+    }
+    _publishQueue();
+    _broadcast();
   }
 
   Future<void> _measureStart(Track t, int token, Stopwatch sw, StreamSource source) async {
@@ -302,12 +387,20 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
         if (!repeatAll) break;
         j %= _tracks.length;
       }
-      if (j != _index) _repo.prefetch(_tracks[j].id);
+      // Las descargadas no necesitan yt-dlp.
+      if (j != _index && _library.localUri(_tracks[j].id) == null) _repo.prefetch(_tracks[j].id);
     }
   }
 
   void _onCompleted() {
     if (playbackState.value.repeatMode == AudioServiceRepeatMode.one) {
+      _endSession('ended');
+      final t = current;
+      if (t != null) {
+        _sessionTrack = t;
+        _sessionStart = DateTime.now();
+        _sessionMax = Duration.zero;
+      }
       _player.seek(Duration.zero).then((_) => _player.play());
       return;
     }
@@ -316,6 +409,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       unawaited(_playIndex(next));
     } else {
       _wantPlay = false;
+      _endSession('ended');
       _player.pause().then((_) => _player.seek(Duration.zero));
     }
   }
@@ -362,6 +456,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    _endSession('closed');
     _wantPlay = false;
     _loadToken++;
     preparing.add(null);

@@ -67,7 +67,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     });
     ref.read(appSettingsProvider.notifier).addRecentSearch(q);
     try {
-      final r = await ref.read(youtubeRepositoryProvider).search(q);
+      final found = await ref.read(youtubeRepositoryProvider).search(q);
+      // Álbumes completos y conciertos (> 15 min) van después de las canciones.
+      final r = [...found.where((t) => !t.isLong), ...found.where((t) => t.isLong)];
       if (token != _token || !mounted) return;
       setState(() => _results = r);
       // Precarga especulativa: el primer resultado suele ser el que se toca.
@@ -83,7 +85,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   void _play(int i) {
-    ref.read(audioHandlerProvider).playTracks(_results!, i);
+    final results = _results!;
+    final t = results[i];
+    // Un álbum completo suena solo; una canción sigue con las demás canciones (sin los videos largos).
+    if (t.isLong) {
+      ref.read(audioHandlerProvider).playTracks([t], 0);
+    } else {
+      final songs = results.where((x) => !x.isLong).toList();
+      ref.read(audioHandlerProvider).playTracks(songs, songs.indexOf(t));
+    }
   }
 
   @override
@@ -177,10 +187,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (results.isEmpty) {
       return const _Message(icon: LucideIcons.searchX, title: 'Sin resultados', text: 'Prueba con otras palabras.');
     }
+    final firstLong = results.indexWhere((t) => t.isLong);
     return ListView.builder(
       padding: const EdgeInsets.only(top: 4, bottom: 16),
       itemCount: results.length,
-      itemBuilder: (_, i) => TrackTile(track: results[i], onTap: () => _play(i)),
+      itemBuilder: (_, i) {
+        final tile = TrackTile(track: results[i], onTap: () => _play(i));
+        if (i != firstLong) return tile;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Text('Álbumes completos y en vivo',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textDim)),
+            ),
+            tile,
+          ],
+        );
+      },
     );
   }
 }

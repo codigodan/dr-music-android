@@ -6,6 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../core/app_settings.dart';
 import '../../core/format.dart';
+import '../../data/library/library_repository.dart';
+import '../../data/models/track.dart';
+import '../../player/player_providers.dart';
+import '../../widgets/artwork.dart';
+import '../library/collection_widgets.dart';
 
 /// Géneros iniciales del escritorio, con sus degradados.
 const _genres = <(String, List<Color>)>[
@@ -26,6 +31,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bg = ref.watch(backgroundStatusProvider).value;
     final recent = ref.watch(appSettingsProvider.select((s) => s.recentSearches));
+    final mixes = ref.watch(mixesProvider).value ?? const <Mix>[];
+    final played = ref.watch(recentlyPlayedProvider).value ?? const <Track>[];
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -51,6 +58,15 @@ class HomeScreen extends ConsumerWidget {
           ),
           if (bg != null && bg.device.isXiaomi && !bg.allOk)
             SliverToBoxAdapter(child: _BatteryCard(onTap: () => context.push('/ajustes/bateria'))),
+          if (played.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: _SectionTitle('Escuchadas hace poco')),
+            SliverToBoxAdapter(child: _RecentRow(tracks: played)),
+          ],
+          if (mixes.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: _SectionTitle('Tus mixes')),
+            SliverToBoxAdapter(child: _MixRow(mixes: mixes)),
+          ] else
+            const SliverToBoxAdapter(child: _MixesHint()),
           const SliverToBoxAdapter(child: _SectionTitle('Explorar')),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -191,4 +207,104 @@ class _BatteryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RecentRow extends ConsumerWidget {
+  const _RecentRow({required this.tracks});
+  final List<Track> tracks;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.read(libraryProvider).enrichAll(tracks);
+    return SizedBox(
+      height: 176,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: list.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          final t = list[i];
+          return SizedBox(
+            width: 124,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              onTap: () => playCollection(ref, list, start: i),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Artwork(track: t, size: 124, radius: AppRadius.md),
+                  const SizedBox(height: 6),
+                  Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MixRow extends StatelessWidget {
+  const _MixRow({required this.mixes});
+  final List<Mix> mixes;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 196,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: mixes.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          final m = mixes[i];
+          return SizedBox(
+            width: 144,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              onTap: () => context.push('/mix/${Uri.encodeComponent(m.id)}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CoverGrid(ids: [for (final t in m.tracks.take(8)) t.id], size: 144, radius: AppRadius.md),
+                  const SizedBox(height: 6),
+                  Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text(m.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MixesHint extends StatelessWidget {
+  const _MixesHint();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Row(
+          children: [
+            Icon(LucideIcons.sparkles, color: AppColors.textFaint, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Tus mixes aparecen cuando escuches, descargues o des "Me gusta" a unas cuantas canciones.',
+                style: TextStyle(color: AppColors.textDim, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      );
 }

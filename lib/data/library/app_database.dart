@@ -1,0 +1,77 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+/// Géneros iniciales (los mismos del escritorio).
+const defaultGenres = ['Salsa', 'Reguetón', 'Vallenato', 'Electrónica', 'Popular', 'Pop', 'Rap'];
+
+/// Base de datos SQLite de la biblioteca (esquema basado en backend/db.py del escritorio).
+Future<Database> openAppDatabase() async {
+  final dir = await getDatabasesPath();
+  return openDatabase(
+    p.join(dir, 'dr_music.db'),
+    version: 1,
+    onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+    onCreate: (db, _) async {
+      final b = db.batch();
+      b.execute('''
+        CREATE TABLE songs (
+          id TEXT PRIMARY KEY,               -- id de YouTube
+          title TEXT NOT NULL,
+          artist TEXT NOT NULL,
+          album TEXT,
+          genre TEXT,
+          duration_ms INTEGER,
+          label TEXT,                        -- "Álbum completo" / "En vivo"
+          liked INTEGER NOT NULL DEFAULT 0,
+          liked_at INTEGER,
+          file_uri TEXT,                     -- content:// del M4A descargado
+          file_size INTEGER,
+          file_ext TEXT,
+          downloaded_at INTEGER,
+          play_count INTEGER NOT NULL DEFAULT 0,
+          last_played_at INTEGER,
+          created_at INTEGER NOT NULL
+        )''');
+      b.execute('''
+        CREATE TABLE plays (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          song_id TEXT REFERENCES songs(id) ON DELETE SET NULL,
+          title TEXT NOT NULL,
+          artist TEXT NOT NULL,
+          started_at INTEGER NOT NULL,
+          listened_ms INTEGER NOT NULL,
+          duration_ms INTEGER,
+          end_reason TEXT NOT NULL,          -- ended / skipped / closed
+          counted INTEGER NOT NULL,          -- 1 si se oyó >= 30 s o la mitad
+          offline INTEGER NOT NULL DEFAULT 0
+        )''');
+      b.execute('CREATE INDEX plays_started ON plays(started_at)');
+      b.execute('''
+        CREATE TABLE playlists (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )''');
+      b.execute('''
+        CREATE TABLE playlist_items (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+          song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          added_at INTEGER NOT NULL
+        )''');
+      b.execute('CREATE INDEX items_playlist ON playlist_items(playlist_id, position)');
+      b.execute('''
+        CREATE TABLE genres (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL UNIQUE,
+          position INTEGER NOT NULL
+        )''');
+      for (var i = 0; i < defaultGenres.length; i++) {
+        b.insert('genres', {'name': defaultGenres[i], 'position': i});
+      }
+      await b.commit(noResult: true);
+    },
+  );
+}
