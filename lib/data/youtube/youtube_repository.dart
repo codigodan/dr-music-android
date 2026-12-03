@@ -15,7 +15,9 @@ enum StreamSource {
   prefetchDone('precargado'),
   prefetchWaiting('precarga en curso'),
   ytdlp('yt-dlp'),
-  local('descargada');
+  local('descargada'),
+  phone('del celular'),
+  radio('radio');
 
   const StreamSource(this.label);
   final String label;

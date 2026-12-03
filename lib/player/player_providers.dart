@@ -7,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/downloads/download_manager.dart';
 import '../data/library/library_repository.dart';
 import '../data/models/track.dart';
+import '../data/radio/radio_browser.dart';
+import '../data/radio/radio_repository.dart';
+import '../data/radio/radio_station.dart';
 
 import '../data/youtube/youtube_repository.dart';
 import 'dr_audio_handler.dart';
@@ -65,3 +68,44 @@ final playlistTracksProvider = FutureProvider.family<List<PlaylistEntry>, int>((
   ref.watch(libraryRevisionProvider);
   return ref.watch(libraryProvider).playlistTracks(id);
 });
+
+// ------------------------------------------------------------------ radio (F3)
+
+final radioRepositoryProvider = Provider<RadioRepository>((ref) => throw UnimplementedError());
+final radioBrowserProvider = Provider<RadioBrowser>((ref) => throw UnimplementedError());
+
+final radioRevisionProvider = StreamProvider<int>((ref) {
+  final r = ref.watch(radioRepositoryProvider);
+  return r.changes.startWith(r.revision);
+});
+
+final radioFavoritesProvider = FutureProvider<List<RadioStation>>((ref) {
+  ref.watch(radioRevisionProvider);
+  return ref.watch(radioRepositoryProvider).favorites();
+});
+
+final radioRecentProvider = FutureProvider<List<RadioStation>>((ref) {
+  ref.watch(radioRevisionProvider);
+  return ref.watch(radioRepositoryProvider).recent();
+});
+
+/// País elegido en Radio (Colombia por defecto).
+final radioCountryProvider = NotifierProvider<RadioCountryNotifier, String>(RadioCountryNotifier.new);
+
+class RadioCountryNotifier extends Notifier<String> {
+  static const _key = 'radio.country';
+
+  @override
+  String build() => ref.read(prefsProvider).getString(_key) ?? 'CO';
+
+  void set(String code) {
+    state = code;
+    ref.read(prefsProvider).setString(_key, code);
+  }
+}
+
+final radioTopProvider = FutureProvider.family<List<RadioStation>, String>(
+    (ref, country) => ref.watch(radioBrowserProvider).top(country));
+
+final radioCountriesProvider =
+    FutureProvider<List<RadioCountry>>((ref) => ref.watch(radioBrowserProvider).countries());

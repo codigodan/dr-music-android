@@ -57,7 +57,15 @@ class LibraryRepository {
   LibraryRepository(this._db);
 
   final Database _db;
+
+  /// Base de datos compartida (la radio guarda ahí sus emisoras).
+  Database get database => _db;
+
   final _songs = <String, Track>{};
+
+  /// Música del celular (no se guarda en la base: se vuelve a leer de Android).
+  /// Solo entra a la base cuando recibe Me gusta, se escucha o se añade a una lista.
+  var _local = <String, Track>{};
   final _stats = <String, ({int playCount, DateTime? lastPlayed, DateTime created, DateTime? likedAt, DateTime? downloadedAt})>{};
 
   final _changes = StreamController<int>.broadcast();
@@ -119,24 +127,60 @@ class LibraryRepository {
   /// La versión guardada de [t] (con corazón, descarga y metadatos corregidos).
   Track enrich(Track t) {
     final s = _songs[t.id];
-    if (s == null) return t;
+    final local = _local[t.id];
+    if (s == null) {
+      if (local == null || t.localUri == local.localUri) return t;
+      return t.copyWith(localUri: local.localUri);
+    }
+    final uri = s.localUri ?? local?.localUri;
     return t.copyWith(
       title: s.title,
       artist: s.artist,
       album: s.album,
       genre: s.genre,
       duration: s.duration ?? t.duration,
-      localUri: s.localUri,
-      clearLocalUri: s.localUri == null,
+      localUri: uri,
+      clearLocalUri: uri == null,
       liked: s.liked,
     );
   }
 
   List<Track> enrichAll(List<Track> list) => [for (final t in list) enrich(t)];
 
-  Track? byId(String id) => _songs[id];
+  Track? byId(String id) {
+    final s = _songs[id];
+    if (s == null) return _local[id];
+    return _local.containsKey(id) ? enrich(s) : s;
+  }
+
   bool isLiked(String id) => _songs[id]?.liked ?? false;
-  String? localUri(String id) => _songs[id]?.localUri;
+  String? localUri(String id) => _songs[id]?.localUri ?? _local[id]?.localUri;
+
+  // ------------------------------------------------------------ música del celular
+
+  /// Reemplaza la lista de música del celular (tras leerla de Android).
+  void setLocalSongs(List<Track> songs) {
+    _local = {for (final t in songs) t.id: t};
+    _notify();
+  }
+
+  int get localCount => _local.length;
+
+  /// Todas las canciones conocidas: las de la base y las del celular.
+  Iterable<Track> get _all sync* {
+    for (final t in _songs.values) {
+      yield _local.containsKey(t.id) ? enrich(t) : t;
+    }
+    for (final t in _local.values) {
+      if (!_songs.containsKey(t.id)) yield t;
+    }
+  }
+
+  /// Canciones que suenan sin internet: descargadas y del celular, por artista y título.
+  List<Track> get offlineSongs => _all.where((t) => t.isOffline).toList()..sort(_byArtistTitle);
+
+  /// Solo la música del celular.
+  List<Track> get localSongs => _all.where((t) => t.isLocal && t.isOffline).toList()..sort(_byArtistTitle);
 
   /// Guarda la canción si no existe (no pisa lo que ya estaba).
   Future<void> ensureSong(Track t) async {
@@ -221,14 +265,14 @@ class LibraryRepository {
     _notify();
   }
 
-  /// Canciones de la biblioteca: descargadas o con "me gusta".
+  /// Canciones de la biblioteca: descargadas, del celular o con "me gusta".
   List<Track> get librarySongs =>
-      _songs.values.where((t) => t.isDownloaded || t.liked).toList()..sort(_byArtistTitle);
+      _all.where((t) => t.isOffline || t.liked).toList()..sort(_byArtistTitle);
 
-  List<Track> get likedSongs => _songs.values.where((t) => t.liked).toList()
+  List<Track> get likedSongs => _all.where((t) => t.liked).toList()
     ..sort((a, b) => (_stats[b.id]!.likedAt ?? DateTime(0)).compareTo(_stats[a.id]!.likedAt ?? DateTime(0)));
 
-  List<Track> get downloadedSongs => _songs.values.where((t) => t.isDownloaded).toList()
+  List<Track> get downloadedSongs => _all.where((t) => t.isDownloaded).toList()
     ..sort((a, b) =>
         (_stats[b.id]!.downloadedAt ?? DateTime(0)).compareTo(_stats[a.id]!.downloadedAt ?? DateTime(0)));
 
@@ -270,7 +314,7 @@ class LibraryRepository {
       librarySongs.where((t) => t.album != null && normalizeName(t.album) == normalizeName(name)).toList();
 
   List<Track> songsByGenre(String name) =>
-      _songs.values.where((t) => t.genre != null && normalizeName(t.genre) == normalizeName(name)).toList()
+      _all.where((t) => t.genre != null && normalizeName(t.genre) == normalizeName(name)).toList()
         ..sort(_byArtistTitle);
 
   // ------------------------------------------------------------ géneros
@@ -358,7 +402,7 @@ class LibraryRepository {
         where: 'playlist_id = ?', whereArgs: [playlistId], orderBy: 'position');
     return [
       for (final r in rows)
-        if (_songs[r['song_id']] != null) PlaylistEntry(r['id'] as int, _songs[r['song_id']]!),
+        if (byId(r['song_id'] as String) != null) PlaylistEntry(r['id'] as int, byId(r['song_id'] as String)!),
     ];
   }
 
@@ -413,7 +457,7 @@ class LibraryRepository {
     return [
       for (final r in rows)
         PlayRecord(
-          _songs[r['song_id']] ??
+          byId((r['song_id'] ?? '') as String) ??
               Track(id: (r['song_id'] ?? '') as String, title: r['title'] as String, artist: r['artist'] as String),
           DateTime.fromMillisecondsSinceEpoch(r['started_at'] as int),
           Duration(milliseconds: r['listened_ms'] as int),
@@ -435,7 +479,7 @@ class LibraryRepository {
         'SELECT song_id, MAX(started_at) AS t FROM plays WHERE song_id IS NOT NULL '
         'GROUP BY song_id ORDER BY t DESC LIMIT ?',
         [limit]);
-    return [for (final r in rows) ?_songs[r['song_id']]];
+    return [for (final r in rows) ?byId(r['song_id'] as String)];
   }
 
   /// Solo para pruebas: deja la biblioteca vacía (los archivos se borran aparte).
@@ -454,15 +498,15 @@ class LibraryRepository {
   /// Canciones mínimas para un mix (el Mix diario sale con estas; los demás también).
   static const mixMinSongs = 3;
 
-  /// Canciones que la app conoce (escuchadas, con Me gusta o descargadas).
-  int get songCount => _songs.length;
+  /// Canciones que la app conoce (escuchadas, con Me gusta, descargadas o del celular).
+  int get songCount => _songs.length + _local.keys.where((id) => !_songs.containsKey(id)).length;
 
   /// Mixes automáticos a partir del historial (misma idea que backend/mixes.py).
   Future<List<Mix>> mixes({DateTime? today}) async {
     const minSongs = mixMinSongs, maxSongs = 50;
     final now = today ?? DateTime.now();
     final day = '${now.year}-${now.month}-${now.day}';
-    final songs = _songs.values.toList();
+    final songs = _all.toList();
     if (songs.length < minSongs) return const [];
     final monthAgo = now.subtract(const Duration(days: 30)).millisecondsSinceEpoch;
 
@@ -480,7 +524,7 @@ class LibraryRepository {
         final c = _stats[b.id]!.playCount.compareTo(_stats[a.id]!.playCount);
         return c != 0 ? c : recent(b).compareTo(recent(a));
       });
-    final topMonth = [for (final id in month.keys) ?_songs[id]];
+    final topMonth = [for (final id in month.keys) ?byId(id)];
 
     // Por artista: los que más escuchas (o, con poco historial, los que más canciones tienen)
     final byArtist = <String, List<Track>>{};

@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../data/library/library_repository.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
+import '../../widgets/app_logo.dart';
 import '../../widgets/artwork.dart';
 import '../library/collection_widgets.dart';
 
@@ -119,12 +120,7 @@ class _Logo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(gradient: AppColors.logoGradient, borderRadius: BorderRadius.circular(9)),
-      child: const Icon(LucideIcons.music, color: Colors.white, size: 22),
-    );
+    return const AppLogo(size: 40);
   }
 }
 

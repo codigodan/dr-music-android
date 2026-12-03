@@ -2,13 +2,23 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../widgets/app_logo.dart';
 import '../../widgets/legal_notice.dart';
 
 const appName = 'DR Music Free';
 const appVersion = '1.0.0';
 
+/// Repositorio público: se crea en la F5. Mientras sea null, el botón dice "Próximamente".
+const String? repoUrl = null;
+const facebookUrl = 'https://facebook.com/codigodan';
+
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
+
+  static Future<void> _open(String url) =>
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
   @override
   Widget build(BuildContext context) {
@@ -19,15 +29,7 @@ class AboutScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  gradient: AppColors.logoGradient,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(LucideIcons.music, color: Colors.white, size: 34),
-              ),
+              const AppLogo(),
               const SizedBox(width: 16),
               const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -35,6 +37,28 @@ class AboutScreen extends StatelessWidget {
                   Text(appName, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   Text('Versión $appVersion · Android', style: TextStyle(color: AppColors.textDim)),
                 ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Hecho con ❤️ por Código Dan · Proyecto personal, gratuito y de código abierto',
+            style: TextStyle(fontSize: 15, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                icon: const Icon(LucideIcons.code, size: 18),
+                label: Text(repoUrl == null ? 'Código en GitHub (próximamente)' : 'Código en GitHub'),
+                onPressed: repoUrl == null ? null : () => _open(repoUrl!),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(LucideIcons.externalLink, size: 18),
+                label: const Text('facebook.com/codigodan'),
+                onPressed: () => _open(facebookUrl),
               ),
             ],
           ),

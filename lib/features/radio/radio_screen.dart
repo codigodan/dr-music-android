@@ -1,0 +1,455 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../data/models/track.dart';
+import '../../data/radio/radio_station.dart';
+import '../../player/player_providers.dart';
+import '../../widgets/artwork.dart';
+
+/// Géneros rápidos: (texto en pantalla, etiqueta de Radio Browser).
+const _genres = [
+  ('Salsa', 'salsa'),
+  ('Vallenato', 'vallenato'),
+  ('Reguetón', 'reggaeton'),
+  ('Tropical', 'tropical'),
+  ('Pop', 'pop'),
+  ('Rock', 'rock'),
+  ('Noticias', 'news'),
+  ('Baladas', 'romantic'),
+  ('Cumbia', 'cumbia'),
+  ('Merengue', 'merengue'),
+  ('Electrónica', 'electronic'),
+  ('Cristiana', 'christian'),
+  ('Jazz', 'jazz'),
+  ('Clásica', 'classical'),
+];
+
+/// Radio en vivo (Radio Browser): país, búsqueda, géneros, favoritas y recientes.
+class RadioScreen extends ConsumerStatefulWidget {
+  const RadioScreen({super.key});
+
+  @override
+  ConsumerState<RadioScreen> createState() => _RadioScreenState();
+}
+
+class _RadioScreenState extends ConsumerState<RadioScreen> {
+  final _controller = TextEditingController();
+  String? _query; // texto buscado
+  (String, String)? _genre; // género elegido
+  bool _worldwide = false;
+  Future<List<RadioStation>>? _results;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _run() {
+    final api = ref.read(radioBrowserProvider);
+    final country = _worldwide ? null : ref.read(radioCountryProvider);
+    setState(() {
+      if (_genre != null) {
+        _results = api.byTag(_genre!.$2, countryCode: country);
+      } else if (_query != null) {
+        _results = api.search(_query!, countryCode: country);
+      } else {
+        _results = null;
+      }
+    });
+  }
+
+  void _search(String text) {
+    final q = text.trim();
+    _query = q.isEmpty ? null : q;
+    _genre = null;
+    _run();
+  }
+
+  void _pickGenre((String, String) g) {
+    _genre = _genre == g ? null : g;
+    _query = null;
+    _controller.clear();
+    _run();
+  }
+
+  void _clear() {
+    _controller.clear();
+    _query = null;
+    _genre = null;
+    _run();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final country = ref.watch(radioCountryProvider);
+    ref.listen(radioCountryProvider, (_, _) => _run());
+    final searching = _results != null;
+    final countryLabel = countryName(country, country);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Radio en vivo'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ActionChip(
+              avatar: Text(flagOf(country), style: const TextStyle(fontSize: 16)),
+              label: Text(countryLabel),
+              onPressed: () => showCountryPicker(context, ref),
+            ),
+          ),
+        ],
+      ),
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                controller: _controller,
+                textInputAction: TextInputAction.search,
+                onSubmitted: _search,
+                decoration: InputDecoration(
+                  hintText: 'Emisora o género (salsa, noticias…)',
+                  prefixIcon: const Icon(LucideIcons.search, size: 20),
+                  suffixIcon: searching
+                      ? IconButton(tooltip: 'Borrar', icon: const Icon(LucideIcons.x, size: 20), onPressed: _clear)
+                      : null,
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  for (final g in _genres)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FilterChip(
+                        label: Text(g.$1),
+                        selected: _genre == g,
+                        onSelected: (_) => _pickGenre(g),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (searching) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _genre != null ? _genre!.$1 : '"$_query"',
+                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    FilterChip(
+                      label: Text(_worldwide ? 'Todo el mundo' : 'Solo $countryLabel'),
+                      avatar: Icon(_worldwide ? LucideIcons.globe : LucideIcons.mapPin, size: 16),
+                      selected: _worldwide,
+                      onSelected: (v) {
+                        _worldwide = v;
+                        _run();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _StationsFuture(future: _results!, empty: 'No se encontraron emisoras. Prueba en "Todo el mundo".'),
+          ] else ...[
+            const _SavedSection(),
+            SliverToBoxAdapter(child: _Header('Populares en $countryLabel')),
+            _TopStations(country: country),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+        child: Text(text, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+      );
+}
+
+/// Favoritas y escuchadas hace poco.
+class _SavedSection extends ConsumerWidget {
+  const _SavedSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final favs = ref.watch(radioFavoritesProvider).value ?? const [];
+    final recent = ref.watch(radioRecentProvider).value ?? const [];
+    return SliverList.list(
+      children: [
+        if (favs.isNotEmpty) ...[
+          const _Header('Emisoras favoritas'),
+          for (var i = 0; i < favs.length; i++) StationTile(stations: favs, index: i),
+        ],
+        if (recent.isNotEmpty) ...[
+          const _Header('Escuchadas hace poco'),
+          SizedBox(
+            height: 150,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              itemCount: recent.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => _RecentCard(stations: recent, index: i),
+            ),
+          ),
+        ],
+        if (favs.isEmpty && recent.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Text(
+              'Toca una emisora para escucharla. Con el corazón ♡ la guardas en tus favoritas.',
+              style: TextStyle(color: AppColors.textDim),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RecentCard extends ConsumerWidget {
+  const _RecentCard({required this.stations, required this.index});
+  final List<RadioStation> stations;
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = stations[index];
+    return SizedBox(
+      width: 100,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: () => ref.read(audioHandlerProvider).playRadio(stations, index),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Artwork(track: s.toTrack(), size: 100, radius: AppRadius.md),
+            const SizedBox(height: 6),
+            Text(s.shortName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.2)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopStations extends ConsumerWidget {
+  const _TopStations({required this.country});
+  final String country;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final top = ref.watch(radioTopProvider(country));
+    return top.when(
+      data: (list) => _list(list, 'No hay emisoras para este país.'),
+      loading: () => const _Loading(),
+      error: (e, _) => _ErrorBox(onRetry: () => ref.invalidate(radioTopProvider(country))),
+    );
+  }
+}
+
+class _StationsFuture extends StatelessWidget {
+  const _StationsFuture({required this.future, required this.empty});
+  final Future<List<RadioStation>> future;
+  final String empty;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<RadioStation>>(
+        future: future,
+        builder: (_, snap) {
+          if (snap.hasError) return const _ErrorBox();
+          if (!snap.hasData) return const _Loading();
+          return _list(snap.data!, empty);
+        },
+      );
+}
+
+Widget _list(List<RadioStation> list, String empty) => list.isEmpty
+    ? SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: Text(empty, style: const TextStyle(color: AppColors.textDim)),
+        ),
+      )
+    : SliverList.builder(itemCount: list.length, itemBuilder: (_, i) => StationTile(stations: list, index: i));
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator(color: AppColors.accent)),
+        ),
+      );
+}
+
+class _ErrorBox extends StatelessWidget {
+  const _ErrorBox({this.onRetry});
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const Icon(LucideIcons.wifiOff, color: AppColors.textFaint, size: 32),
+              const SizedBox(height: 8),
+              const Text('No se pudo cargar la radio. Revisa tu conexión.',
+                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.textDim)),
+              if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Reintentar')),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Fila de una emisora: logo, nombre, géneros/calidad y corazón.
+class StationTile extends ConsumerWidget {
+  const StationTile({super.key, required this.stations, required this.index});
+  final List<RadioStation> stations;
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = stations[index];
+    ref.watch(radioRevisionProvider);
+    final fav = ref.read(radioRepositoryProvider).isFavorite(s.uuid);
+    final playing = ref.watch(mediaItemProvider.select((m) => m.value?.id == '${Track.radioPrefix}${s.uuid}'));
+    return ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
+      leading: Artwork(track: s.toTrack(), size: 52),
+      title: Text(
+        s.shortName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontWeight: FontWeight.w600, color: playing ? AppColors.accent : null),
+      ),
+      subtitle: Text(
+        [if (playing) 'Sonando', if (s.details.isNotEmpty) s.details].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: AppColors.textDim, fontSize: 13),
+      ),
+      trailing: IconButton(
+        tooltip: fav ? 'Quitar de favoritas' : 'Emisora favorita',
+        icon: Icon(fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            color: fav ? AppColors.like : AppColors.textDim),
+        onPressed: () => ref.read(radioRepositoryProvider).toggleFavorite(s),
+      ),
+      onTap: () => ref.read(audioHandlerProvider).playRadio(stations, index),
+    );
+  }
+}
+
+/// Elegir país (lista de Radio Browser con buscador).
+Future<void> showCountryPicker(BuildContext context, WidgetRef ref) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _CountryPicker(),
+    );
+
+class _CountryPicker extends ConsumerStatefulWidget {
+  const _CountryPicker();
+
+  @override
+  ConsumerState<_CountryPicker> createState() => _CountryPickerState();
+}
+
+class _CountryPickerState extends ConsumerState<_CountryPicker> {
+  String _filter = '';
+
+  static String _plain(String s) => s
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u');
+
+  @override
+  Widget build(BuildContext context) {
+    final current = ref.watch(radioCountryProvider);
+    final countries = ref.watch(radioCountriesProvider);
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .8,
+      maxChildSize: .95,
+      builder: (_, scroll) => Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('País', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              decoration: const InputDecoration(hintText: 'Buscar país', prefixIcon: Icon(LucideIcons.search, size: 20)),
+              onChanged: (v) => setState(() => _filter = _plain(v.trim())),
+            ),
+          ),
+          Expanded(
+            child: countries.when(
+              loading: () => const Center(child: CircularProgressIndicator(color: AppColors.accent)),
+              error: (_, _) => Center(
+                child: TextButton(
+                  onPressed: () => ref.invalidate(radioCountriesProvider),
+                  child: const Text('No se pudo cargar. Reintentar'),
+                ),
+              ),
+              data: (list) {
+                final shown = list.where((c) => _filter.isEmpty || _plain(c.name).contains(_filter)).toList();
+                return ListView.builder(
+                  controller: scroll,
+                  itemCount: shown.length,
+                  itemBuilder: (_, i) {
+                    final c = shown[i];
+                    return ListTile(
+                      leading: Text(flagOf(c.code), style: const TextStyle(fontSize: 24)),
+                      title: Text(c.name),
+                      subtitle: Text('${c.stations} emisoras'),
+                      trailing: c.code == current ? const Icon(LucideIcons.check, color: AppColors.accent) : null,
+                      onTap: () {
+                        ref.read(radioCountryProvider.notifier).set(c.code);
+                        Navigator.pop(context);
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

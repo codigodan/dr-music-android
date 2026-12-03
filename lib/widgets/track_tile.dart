@@ -74,7 +74,10 @@ class TrackTile extends ConsumerWidget {
                   Row(
                     children: [
                       if (t.label != null) ...[_LabelChip(t.label!), const SizedBox(width: 6)],
-                      if (t.isDownloaded) ...[
+                      if (t.isLocal) ...[
+                        const Icon(LucideIcons.smartphone, size: 14, color: AppColors.accent),
+                        const SizedBox(width: 4),
+                      ] else if (t.isDownloaded) ...[
                         const Icon(LucideIcons.circleArrowDown, size: 14, color: AppColors.accent),
                         const SizedBox(width: 4),
                       ] else if (dl != null) ...[
@@ -200,7 +203,9 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                   snack(liked ? 'Añadida a Tus me gusta' : 'Quitada de Tus me gusta');
                 },
               ),
-              if (t.isDownloaded)
+              if (t.isLocal)
+                const SizedBox.shrink() // del celular: no se descarga ni se borra desde aquí
+              else if (t.isDownloaded)
                 ListTile(
                   leading: const Icon(LucideIcons.trash2),
                   title: const Text('Borrar descarga'),

@@ -10,5 +10,6 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         YtDlpBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         SystemBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        LocalMusicBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
 }

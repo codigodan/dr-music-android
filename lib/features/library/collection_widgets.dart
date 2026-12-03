@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
+import '../../widgets/artwork.dart';
 import '../../widgets/playlist_picker.dart';
 
 /// Portada de una colección: 1 carátula o mosaico de 4.
@@ -23,12 +23,7 @@ class CoverGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unique = ids.toSet().toList();
-    Widget img(String id) => CachedNetworkImage(
-          imageUrl: 'https://i.ytimg.com/vi/$id/mqdefault.jpg',
-          fit: BoxFit.cover,
-          errorWidget: (_, _, _) => const ColoredBox(color: AppColors.surface3),
-          placeholder: (_, _) => const ColoredBox(color: AppColors.surface3),
-        );
+    Widget img(String id) => CoverImage(id: id, size: unique.length < 4 ? size : size / 2);
     final Widget child;
     if (unique.isEmpty) {
       child = DecoratedBox(
@@ -108,7 +103,8 @@ class CollectionHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final downloads = ref.read(downloadManagerProvider);
-    final missing = tracks.where((t) => !t.isDownloaded && downloads.task(t.id) == null).toList();
+    // Solo se descargan las de YouTube (las del celular ya están en el celular).
+    final missing = tracks.where((t) => t.isYoutube && !t.isOffline && downloads.task(t.id) == null).toList();
     final info = [countText(tracks.length), totalDuration(tracks), ?extraInfo].where((s) => s.isNotEmpty).join(' · ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),

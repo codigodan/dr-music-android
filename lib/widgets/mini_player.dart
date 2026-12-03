@@ -90,7 +90,7 @@ class MiniPlayer extends ConsumerWidget {
                 ],
               ),
             ),
-            _MiniProgress(duration: item.duration, hidden: preparing != null),
+            _MiniProgress(duration: item.duration, hidden: preparing != null || track.isRadio),
           ],
         ),
       ),

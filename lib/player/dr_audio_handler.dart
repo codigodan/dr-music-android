@@ -7,7 +7,11 @@ import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
 import '../data/library/library_repository.dart';
+import '../data/local/local_music.dart';
 import '../data/models/track.dart';
+import '../data/radio/radio_browser.dart';
+import '../data/radio/radio_repository.dart';
+import '../data/radio/radio_station.dart';
 import '../data/youtube/youtube_repository.dart';
 
 /// Canción que se está preparando (resolviendo su enlace con yt-dlp).
@@ -33,12 +37,24 @@ class StartTiming {
 /// La cola funciona como en el escritorio: lista de origen, aleatorio con la
 /// canción actual primero y repetir (no / todas / una).
 class DrAudioHandler extends BaseAudioHandler with SeekHandler {
-  DrAudioHandler(this._repo, this._library) {
+  DrAudioHandler(this._repo, this._library, this._radio, this._radioApi) {
     _init();
   }
 
   final YoutubeRepository _repo;
   final LibraryRepository _library;
+  final RadioRepository _radio;
+  final RadioBrowser _radioApi;
+
+  // Radio: lista de emisoras de donde se eligió y la que suena.
+  List<RadioStation> _stations = [];
+  int _stationIndex = -1;
+  DateTime? _radioPausedAt;
+
+  /// Emisora que suena (null si suenan canciones).
+  RadioStation? get currentStation =>
+      _stationIndex >= 0 && _stationIndex < _stations.length ? _stations[_stationIndex] : null;
+  bool get isRadio => currentStation != null;
 
   // Historial: canción en curso y cuándo empezó.
   Track? _sessionTrack;
@@ -91,6 +107,23 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     });
     // Corazón y descargas cambian desde cualquier pantalla: se refleja en la cola y la notificación.
     _library.changes.listen((_) => _refreshFromLibrary());
+    _radio.changes.listen((_) {
+      if (isRadio) _broadcast();
+    });
+    // Lo que está sonando en la emisora (si la emisora lo envía): "Artista - Canción".
+    _player.icyMetadataStream.listen((m) {
+      final s = currentStation;
+      final title = m?.info?.title?.trim();
+      final item = mediaItem.value;
+      if (s == null || item == null || item.id != '${Track.radioPrefix}${s.uuid}') return;
+      // Solo se muestra si parece "Artista - Canción": muchas emisoras envían códigos internos
+      // ("ET TOPEX 3") o publicidad que no le dicen nada a quien escucha.
+      final playing = title != null && RegExp(r'\S.*\s[-–]\s.*\S').hasMatch(title) ? title : null;
+      mediaItem.add(item.copyWith(
+        title: playing ?? s.shortName,
+        artist: playing == null ? s.toTrack().artist : s.shortName,
+      ));
+    });
     playbackState.add(PlaybackState(
       repeatMode: AudioServiceRepeatMode.none,
       shuffleMode: AudioServiceShuffleMode.none,
@@ -102,8 +135,21 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   void _broadcast() {
     final isPreparing = preparing.value != null;
     final playing = isPreparing ? _wantPlay : _player.playing;
+    final station = currentStation;
+    final fav = station != null && _radio.isFavorite(station.uuid);
     playbackState.add(playbackState.value.copyWith(
-      controls: [
+      controls: station != null
+          ? [
+              MediaControl.skipToPrevious,
+              if (playing) MediaControl.pause else MediaControl.play,
+              MediaControl.skipToNext,
+              MediaControl.custom(
+                androidIcon: fav ? 'drawable/ic_heart_filled' : 'drawable/ic_heart',
+                label: fav ? 'Quitar de emisoras favoritas' : 'Emisora favorita',
+                name: 'like',
+              ),
+            ]
+          : [
         MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
@@ -114,12 +160,15 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
             name: 'like',
           ),
       ],
-      systemActions: const {
-        MediaAction.seek,
-        MediaAction.seekForward,
-        MediaAction.seekBackward,
-        MediaAction.skipToQueueItem,
-      },
+      // La radio es en vivo: no se puede adelantar ni retroceder.
+      systemActions: station != null
+          ? const {}
+          : const {
+              MediaAction.seek,
+              MediaAction.seekForward,
+              MediaAction.seekBackward,
+              MediaAction.skipToQueueItem,
+            },
       androidCompactActionIndices: const [0, 1, 2],
       processingState: isPreparing
           ? AudioProcessingState.loading
@@ -136,7 +185,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       updatePosition: _player.position,
       bufferedPosition: _player.bufferedPosition,
       speed: _player.speed,
-      queueIndex: _index >= 0 ? _index : null,
+      queueIndex: station == null && _index >= 0 ? _index : null,
     ));
   }
 
@@ -212,12 +261,14 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> skipToNext() async {
+    if (isRadio) return _playStation((_stationIndex + 1) % _stations.length);
     final next = _nextIndex(userSkip: true);
     if (next != null) await _playIndex(next);
   }
 
   @override
   Future<void> skipToPrevious() async {
+    if (isRadio) return _playStation((_stationIndex - 1 + _stations.length) % _stations.length);
     if (_player.position > const Duration(seconds: 3) || _index <= 0) {
       await _player.seek(Duration.zero);
       return;
@@ -257,9 +308,18 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     if (i < 0 || i >= _tracks.length) return;
     _endSession(_player.processingState == ProcessingState.completed ? 'ended' : 'skipped');
     final token = ++_loadToken;
+    _stationIndex = -1;
     _index = i;
     _retried = false;
     final t = _tracks[i] = _library.enrich(_tracks[i]);
+    // Carátula del archivo (música del celular) para la notificación y la pantalla de bloqueo.
+    if (t.isLocal && t.artUri == null) {
+      unawaited(localMusic.art(t.id).then((art) {
+        if (art == null || token != _loadToken || _index != i || _tracks[i].id != t.id) return;
+        _tracks[i] = _tracks[i].copyWith(artUri: art);
+        mediaItem.add(_tracks[i].toMediaItem().copyWith(duration: mediaItem.value?.duration));
+      }));
+    }
     final sw = Stopwatch()..start();
     _wantPlay = true;
     mediaItem.add(t.toMediaItem());
@@ -276,15 +336,17 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       try {
         await _player.setAudioSource(AudioSource.uri(Uri.parse(local)), initialPosition: startAt);
         if (token != _loadToken) return;
-        _startedOk(t, token, sw, StreamSource.local, offline: true);
+        _startedOk(t, token, sw, t.isLocal ? StreamSource.phone : StreamSource.local, offline: true);
         return;
       } catch (e) {
         if (token != _loadToken) return;
-        // El archivo se borró desde otra app: se olvida y suena por internet.
         debugPrint('DRTIME archivo local no disponible ${t.id}: $e');
+        if (!t.isYoutube) return _failLocal(t);
+        // La descarga se borró desde otra app: se olvida y suena por internet.
         await _library.clearDownload(t.id);
       }
     }
+    if (!t.isYoutube) return _failLocal(t);
     try {
       final (stream, source) = await _repo.resolve(t.id);
       if (token != _loadToken) return;
@@ -308,6 +370,14 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       errors.add('No se pudo reproducir "${t.title}": $e');
       debugPrint('DRTIME error ${t.id}: $e');
     }
+  }
+
+  /// Una canción del celular que ya no está (se borró o se movió).
+  void _failLocal(Track t) {
+    preparing.add(null);
+    _wantPlay = false;
+    _broadcast();
+    errors.add('"${t.title}" ya no está en el celular.');
   }
 
   void _startedOk(Track t, int token, Stopwatch sw, StreamSource source, {required bool offline}) {
@@ -339,6 +409,67 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
         .catchError((Object e) => debugPrint('historial: $e')));
   }
 
+  // ---------------------------------------------------------------- radio
+
+  /// Pone una emisora; siguiente/anterior recorren [list].
+  Future<void> playRadio(List<RadioStation> list, int start) async {
+    if (list.isEmpty) return;
+    _stations = List.of(list);
+    await _playStation(start);
+  }
+
+  Future<void> _playStation(int i) async {
+    if (i < 0 || i >= _stations.length) return;
+    _endSession('skipped');
+    final token = ++_loadToken;
+    // Las canciones salen de la cola: la radio no tiene "a continuación".
+    _tracks = [];
+    _original = [];
+    _index = -1;
+    _publishQueue();
+    _stationIndex = i;
+    _retried = false;
+    _radioPausedAt = null;
+    final s = _stations[i];
+    final t = s.toTrack();
+    final sw = Stopwatch()..start();
+    _wantPlay = true;
+    mediaItem.add(t.toMediaItem());
+    preparing.add(Preparing(t, DateTime.now()));
+    _broadcast();
+    unawaited(_player.pause());
+    unawaited(_radio.markPlayed(s).catchError((Object e) => debugPrint('radio: $e')));
+    _radioApi.click(s.uuid);
+    try {
+      await _player.setAudioSource(AudioSource.uri(Uri.parse(s.url)));
+      if (token != _loadToken) return;
+      preparing.add(null);
+      if (_wantPlay) {
+        unawaited(_player.play());
+        unawaited(_measureStart(t, token, sw, StreamSource.radio));
+      }
+      _broadcast();
+    } catch (e) {
+      if (token != _loadToken) return;
+      debugPrint('DRRADIO no conecta ${s.name}: $e');
+      preparing.add(null);
+      _wantPlay = false;
+      _broadcast();
+      errors.add('No se pudo conectar con "${s.shortName}". Prueba otra emisora.');
+    }
+  }
+
+  void _reconnectRadio() {
+    if (_retried || !_wantPlay) {
+      if (_wantPlay) errors.add('Se cortó la radio. Revisa tu conexión.');
+      _wantPlay = false;
+      _broadcast();
+      return;
+    }
+    final i = _stationIndex;
+    unawaited(_playStation(i).then((_) => _retried = true));
+  }
+
   // ---------------------------------------------------------------- biblioteca
 
   /// Me gusta / quitar de Tus me gusta.
@@ -346,7 +477,13 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
-    if (name == 'like' && current != null) await toggleLike(current!);
+    if (name != 'like') return;
+    final s = currentStation;
+    if (s != null) {
+      await _radio.toggleFavorite(s);
+    } else if (current != null) {
+      await toggleLike(current!);
+    }
   }
 
   void _refreshFromLibrary() {
@@ -387,12 +524,19 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
         if (!repeatAll) break;
         j %= _tracks.length;
       }
-      // Las descargadas no necesitan yt-dlp.
-      if (j != _index && _library.localUri(_tracks[j].id) == null) _repo.prefetch(_tracks[j].id);
+      // Las descargadas y las del celular no necesitan yt-dlp.
+      if (j != _index && _tracks[j].isYoutube && _library.localUri(_tracks[j].id) == null) {
+        _repo.prefetch(_tracks[j].id);
+      }
     }
   }
 
   void _onCompleted() {
+    if (isRadio) {
+      // Una emisora no "termina": se cortó la transmisión. Se reconecta una vez.
+      _reconnectRadio();
+      return;
+    }
     if (playbackState.value.repeatMode == AudioServiceRepeatMode.one) {
       _endSession('ended');
       final t = current;
@@ -417,6 +561,11 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Error en plena reproducción (p. ej. el enlace caducó): se recupera una vez
   /// desde la misma posición con un enlace nuevo.
   void _onPlaybackError(Object e) {
+    if (isRadio) {
+      debugPrint('DRRADIO error durante la reproducción: $e');
+      _reconnectRadio();
+      return;
+    }
     final t = current;
     if (t == null || preparing.value != null) return;
     debugPrint('DRTIME error durante la reproducción ${t.id}: $e');
@@ -440,6 +589,17 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       _broadcast();
       return;
     }
+    if (isRadio) {
+      // Tras una pausa larga se vuelve a conectar para oír la radio en vivo, no lo guardado.
+      final paused = _radioPausedAt;
+      _radioPausedAt = null;
+      if (_player.audioSource == null ||
+          (paused != null && DateTime.now().difference(paused) > const Duration(seconds: 30))) {
+        return _playStation(_stationIndex);
+      }
+      await _player.play();
+      return;
+    }
     if (_player.audioSource == null && current != null) return _playIndex(_index);
     await _player.play();
   }
@@ -447,12 +607,15 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> pause() async {
     _wantPlay = false;
+    if (isRadio) _radioPausedAt = DateTime.now();
     _broadcast();
     await _player.pause();
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) async {
+    if (!isRadio) await _player.seek(position);
+  }
 
   @override
   Future<void> stop() async {

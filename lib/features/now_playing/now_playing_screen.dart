@@ -25,6 +25,7 @@ class NowPlayingScreen extends ConsumerWidget {
     ref.watch(libraryRevisionProvider);
     final track = item == null ? null : ref.read(libraryProvider).enrich(Track.fromMediaItem(item));
     final preparing = ref.watch(preparingProvider).value;
+    final radio = track?.isRadio ?? false;
 
     return Scaffold(
       body: Stack(
@@ -47,7 +48,7 @@ class NowPlayingScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 children: [
-                  _TopBar(onQueue: () => showQueueSheet(context)),
+                  _TopBar(radio: radio, onQueue: () => showQueueSheet(context)),
                   // La carátula ocupa lo que quede, sin desbordar en pantallas bajas.
                   Expanded(
                     child: LayoutBuilder(
@@ -77,11 +78,14 @@ class NowPlayingScreen extends ConsumerWidget {
                           height: 60,
                           child: Center(child: PreparingLabel(since: preparing.since, fontSize: 14, center: true)),
                         )
+                      : radio
+                      ? const _LiveBadge()
                       : _SeekBar(duration: item?.duration),
                   const SizedBox(height: 8),
-                  const _Controls(),
+                  _Controls(radio: radio),
                   const SizedBox(height: 8),
-                  if (track != null) _Actions(track: track),
+                  if (track != null && !radio) _Actions(track: track),
+                  if (radio) const _StationInfo(),
                   const SizedBox(height: 12),
                 ],
               ),
@@ -94,7 +98,8 @@ class NowPlayingScreen extends ConsumerWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onQueue});
+  const _TopBar({required this.radio, required this.onQueue});
+  final bool radio;
   final VoidCallback onQueue;
 
   @override
@@ -106,14 +111,25 @@ class _TopBar extends StatelessWidget {
           icon: const Icon(LucideIcons.chevronDown, size: 28),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        const Expanded(
+        Expanded(
           child: Text(
-            'REPRODUCIENDO',
+            radio ? 'RADIO EN VIVO' : 'REPRODUCIENDO',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, letterSpacing: 1.6, fontWeight: FontWeight.w700, color: AppColors.textDim),
+            style: const TextStyle(
+              fontSize: 12,
+              letterSpacing: 1.6,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textDim,
+            ),
           ),
         ),
-        IconButton(tooltip: 'A continuación', icon: const Icon(LucideIcons.listMusic, size: 24), onPressed: onQueue),
+        radio
+            ? const SizedBox(width: 48)
+            : IconButton(
+                tooltip: 'A continuación',
+                icon: const Icon(LucideIcons.listMusic, size: 24),
+                onPressed: onQueue,
+              ),
       ],
     );
   }
@@ -126,6 +142,25 @@ class _Titles extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = track;
+    ref.watch(radioRevisionProvider);
+    final station = t != null && t.isRadio ? ref.read(audioHandlerProvider).currentStation : null;
+    if (station != null) {
+      final fav = ref.read(radioRepositoryProvider).isFavorite(station.uuid);
+      return Row(
+        children: [
+          Expanded(child: _texts()),
+          IconButton(
+            tooltip: fav ? 'Quitar de emisoras favoritas' : 'Emisora favorita',
+            iconSize: 28,
+            icon: Icon(
+              fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              color: fav ? AppColors.like : AppColors.textDim,
+            ),
+            onPressed: () => ref.read(radioRepositoryProvider).toggleFavorite(station),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(child: _texts()),
@@ -207,8 +242,10 @@ class _SeekBarState extends ConsumerState<_SeekBar> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(formatDuration(Duration(milliseconds: value.round())),
-                  style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
+              Text(
+                formatDuration(Duration(milliseconds: value.round())),
+                style: const TextStyle(color: AppColors.textDim, fontSize: 12),
+              ),
               Text(formatDuration(widget.duration), style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
             ],
           ),
@@ -219,7 +256,8 @@ class _SeekBarState extends ConsumerState<_SeekBar> {
 }
 
 class _Controls extends ConsumerWidget {
-  const _Controls();
+  const _Controls({required this.radio});
+  final bool radio;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -229,21 +267,24 @@ class _Controls extends ConsumerWidget {
     final playing = state?.playing ?? false;
     final shuffle = state?.shuffleMode == AudioServiceShuffleMode.all;
     final repeat = state?.repeatMode ?? AudioServiceRepeatMode.none;
-    final busy = preparing ||
+    final busy =
+        preparing ||
         state?.processingState == AudioProcessingState.loading ||
         state?.processingState == AudioProcessingState.buffering;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        if (radio)
+          const SizedBox(width: 48)
+        else
+          IconButton(
+            tooltip: shuffle ? 'Aleatorio: sí' : 'Aleatorio: no',
+            icon: Icon(LucideIcons.shuffle, size: 22, color: shuffle ? AppColors.accent : AppColors.textDim),
+            onPressed: () => h.setShuffleMode(shuffle ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all),
+          ),
         IconButton(
-          tooltip: shuffle ? 'Aleatorio: sí' : 'Aleatorio: no',
-          icon: Icon(LucideIcons.shuffle, size: 22, color: shuffle ? AppColors.accent : AppColors.textDim),
-          onPressed: () =>
-              h.setShuffleMode(shuffle ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all),
-        ),
-        IconButton(
-          tooltip: 'Anterior',
+          tooltip: radio ? 'Emisora anterior' : 'Anterior',
           iconSize: 34,
           icon: const Icon(LucideIcons.skipBack, fill: 1),
           onPressed: h.skipToPrevious,
@@ -264,35 +305,37 @@ class _Controls extends ConsumerWidget {
                         height: 30,
                         child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.bg),
                       )
-                    : Icon(playing ? LucideIcons.pause : LucideIcons.play,
-                        size: 34, color: AppColors.bg, fill: 1),
+                    : Icon(playing ? LucideIcons.pause : LucideIcons.play, size: 34, color: AppColors.bg, fill: 1),
               ),
             ),
           ),
         ),
         IconButton(
-          tooltip: 'Siguiente',
+          tooltip: radio ? 'Emisora siguiente' : 'Siguiente',
           iconSize: 34,
           icon: const Icon(LucideIcons.skipForward, fill: 1),
           onPressed: h.skipToNext,
         ),
-        IconButton(
-          tooltip: switch (repeat) {
-            AudioServiceRepeatMode.one => 'Repetir: una',
-            AudioServiceRepeatMode.all => 'Repetir: todas',
-            _ => 'Repetir: no',
-          },
-          icon: Icon(
-            repeat == AudioServiceRepeatMode.one ? LucideIcons.repeat1 : LucideIcons.repeat,
-            size: 22,
-            color: repeat == AudioServiceRepeatMode.none ? AppColors.textDim : AppColors.accent,
+        if (radio)
+          const SizedBox(width: 48)
+        else
+          IconButton(
+            tooltip: switch (repeat) {
+              AudioServiceRepeatMode.one => 'Repetir: una',
+              AudioServiceRepeatMode.all => 'Repetir: todas',
+              _ => 'Repetir: no',
+            },
+            icon: Icon(
+              repeat == AudioServiceRepeatMode.one ? LucideIcons.repeat1 : LucideIcons.repeat,
+              size: 22,
+              color: repeat == AudioServiceRepeatMode.none ? AppColors.textDim : AppColors.accent,
+            ),
+            onPressed: () => h.setRepeatMode(switch (repeat) {
+              AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
+              AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
+              _ => AudioServiceRepeatMode.none,
+            }),
           ),
-          onPressed: () => h.setRepeatMode(switch (repeat) {
-            AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
-            AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
-            _ => AudioServiceRepeatMode.none,
-          }),
-        ),
       ],
     );
   }
@@ -305,36 +348,41 @@ class _Actions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final task = ref.watch(downloadManagerProvider.select((m) {
-      final x = m.task(track.id);
-      return x == null ? null : (x.status, x.progress.round());
-    }));
+    final task = ref.watch(
+      downloadManagerProvider.select((m) {
+        final x = m.task(track.id);
+        return x == null ? null : (x.status, x.progress.round());
+      }),
+    );
     final (IconData icon, String label, Color color) = track.isDownloaded
         ? (LucideIcons.circleCheck, 'Descargada', AppColors.accent)
         : switch (task?.$1) {
             null => (LucideIcons.download, 'Descargar', AppColors.textDim),
             DownloadStatus.queued => (LucideIcons.clock, 'En cola', AppColors.textDim),
-            DownloadStatus.downloading =>
-              (LucideIcons.download, task!.$2 > 0 ? '${task.$2} %' : 'Preparando', AppColors.accent),
+            DownloadStatus.downloading => (
+              LucideIcons.download,
+              task!.$2 > 0 ? '${task.$2} %' : 'Preparando',
+              AppColors.accent,
+            ),
             DownloadStatus.processing => (LucideIcons.download, 'Guardando', AppColors.accent),
             DownloadStatus.failed => (LucideIcons.rotateCw, 'Reintentar', AppColors.danger),
           };
     Widget action(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: [
-                  Icon(icon, size: 22, color: color),
-                  const SizedBox(height: 4),
-                  Text(label, style: TextStyle(fontSize: 12, color: color)),
-                ],
-              ),
-            ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            children: [
+              Icon(icon, size: 22, color: color),
+              const SizedBox(height: 4),
+              Text(label, style: TextStyle(fontSize: 12, color: color)),
+            ],
           ),
-        );
+        ),
+      ),
+    );
     return Row(
       children: [
         action(icon, label, color, () {
@@ -345,10 +393,69 @@ class _Actions extends ConsumerWidget {
             ref.read(downloadManagerProvider).enqueue([track]);
           }
         }),
-        action(LucideIcons.listPlus, 'Añadir a lista', AppColors.textDim, () => showPlaylistPicker(context, ref, [track])),
+        action(
+          LucideIcons.listPlus,
+          'Añadir a lista',
+          AppColors.textDim,
+          () => showPlaylistPicker(context, ref, [track]),
+        ),
         action(LucideIcons.listMusic, 'A continuación', AppColors.textDim, () => showQueueSheet(context)),
         action(LucideIcons.ellipsis, 'Más', AppColors.textDim, () => showTrackMenu(context, ref, track)),
       ],
+    );
+  }
+}
+
+/// En lugar de la barra de tiempo: la radio es en vivo.
+class _LiveBadge extends StatelessWidget {
+  const _LiveBadge();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 60,
+    child: Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: AppColors.danger.withValues(alpha: .16),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.circle, size: 9, color: AppColors.danger),
+            SizedBox(width: 7),
+            Text(
+              'EN VIVO',
+              style: TextStyle(fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.w800, color: AppColors.danger),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Datos de la emisora que suena.
+class _StationInfo extends ConsumerWidget {
+  const _StationInfo();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(mediaItemProvider);
+    final s = ref.read(audioHandlerProvider).currentStation;
+    if (s == null) return const SizedBox(height: 56);
+    return SizedBox(
+      height: 56,
+      child: Center(
+        child: Text(
+          [s.name, if (s.details.isNotEmpty) s.details].join('\n'),
+          maxLines: 3,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: AppColors.textFaint, fontSize: 12, height: 1.4),
+        ),
+      ),
     );
   }
 }

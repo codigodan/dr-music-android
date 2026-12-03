@@ -23,6 +23,8 @@ class CollectionScreen extends ConsumerWidget {
     this.empty,
     this.onRemove,
     this.removeLabel,
+    this.banner,
+    this.actions,
   });
 
   final String title;
@@ -34,15 +36,20 @@ class CollectionScreen extends ConsumerWidget {
   final void Function(Track)? onRemove;
   final String? removeLabel;
 
+  /// Aviso bajo la cabecera (p. ej. pedir permiso de audio).
+  final Widget? banner;
+  final List<Widget>? actions;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(actions: actions),
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
             child: CollectionHeader(title: title, tracks: tracks, kind: kind, icon: icon, coverColor: coverColor),
           ),
+          if (banner != null) SliverToBoxAdapter(child: banner),
           if (tracks.isEmpty && empty != null) SliverToBoxAdapter(child: empty),
           SliverList.builder(
             itemCount: tracks.length,

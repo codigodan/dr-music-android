@@ -1,11 +1,14 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
+import '../data/local/local_music.dart';
 import '../data/models/track.dart';
 
-/// Carátula cuadrada a partir de la miniatura de YouTube (recortada al centro).
+/// Carátula cuadrada de una canción o emisora.
 class Artwork extends StatelessWidget {
   const Artwork({super.key, required this.track, this.size = 48, this.radius = AppRadius.sm, this.large = false});
 
@@ -24,22 +27,86 @@ class Artwork extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: t == null
-            ? _placeholder()
-            : CachedNetworkImage(
-                imageUrl: large ? t.thumbnailLarge : t.thumbnail,
-                fit: BoxFit.cover,
-                fadeInDuration: AppMotion.normal,
-                placeholder: (_, _) => _placeholder(),
-                errorWidget: (_, _, _) => large
-                    ? CachedNetworkImage(imageUrl: t.thumbnail, fit: BoxFit.cover)
-                    : _placeholder(),
-              ),
+            ? CoverPlaceholder(size: size)
+            : CoverImage(id: t.id, artUri: t.artUri, large: large, size: size),
       ),
     );
   }
+}
 
-  Widget _placeholder() => DecoratedBox(
+/// Fondo con el degradado del logo y un ícono (sin carátula).
+class CoverPlaceholder extends StatelessWidget {
+  const CoverPlaceholder({super.key, required this.size, this.icon = LucideIcons.music});
+  final double size;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
         decoration: const BoxDecoration(gradient: AppColors.logoGradient),
-        child: Icon(LucideIcons.music, color: Colors.white70, size: size * .4),
+        child: Center(child: Icon(icon, color: Colors.white70, size: size * .4)),
       );
+}
+
+/// Imagen según el origen: YouTube (miniatura), celular (carátula del archivo) o radio (logo).
+class CoverImage extends StatelessWidget {
+  const CoverImage({super.key, required this.id, this.artUri, this.large = false, this.size = 48});
+
+  final String id;
+  final String? artUri;
+  final bool large;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final art = artUri;
+    if (id.startsWith(Track.radioPrefix)) return _RadioLogo(url: art, size: size);
+    if (art != null && art.startsWith('/')) return _file(art);
+    if (id.startsWith(Track.localPrefix)) {
+      return FutureBuilder<String?>(
+        future: localMusic.art(id),
+        builder: (_, snap) => snap.data == null ? CoverPlaceholder(size: size) : _file(snap.data!),
+      );
+    }
+    final small = 'https://i.ytimg.com/vi/$id/mqdefault.jpg';
+    return CachedNetworkImage(
+      imageUrl: large ? 'https://i.ytimg.com/vi/$id/hq720.jpg' : small,
+      fit: BoxFit.cover,
+      fadeInDuration: AppMotion.normal,
+      placeholder: (_, _) => CoverPlaceholder(size: size),
+      errorWidget: (_, _, _) =>
+          large ? CachedNetworkImage(imageUrl: small, fit: BoxFit.cover) : CoverPlaceholder(size: size),
+    );
+  }
+
+  Widget _file(String path) => Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        cacheWidth: large ? null : 256,
+        errorBuilder: (_, _, _) => CoverPlaceholder(size: size),
+      );
+}
+
+/// Logo de la emisora sobre un fondo suave (los logos suelen ser pequeños o con transparencia).
+class _RadioLogo extends StatelessWidget {
+  const _RadioLogo({required this.url, required this.size});
+  final String? url;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = CoverPlaceholder(size: size, icon: LucideIcons.radio);
+    if (url == null || url!.isEmpty) return fallback;
+    return ColoredBox(
+      color: AppColors.surface3,
+      child: Padding(
+        padding: EdgeInsets.all(size * .1),
+        child: CachedNetworkImage(
+          imageUrl: url!,
+          fit: BoxFit.contain,
+          placeholder: (_, _) => const SizedBox.shrink(),
+          errorWidget: (_, _, _) => fallback,
+        ),
+      ),
+    );
+  }
 }

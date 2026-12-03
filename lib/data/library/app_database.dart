@@ -9,7 +9,11 @@ Future<Database> openAppDatabase() async {
   final dir = await getDatabasesPath();
   return openDatabase(
     p.join(dir, 'dr_music.db'),
-    version: 1,
+    version: 2,
+    // v2 (F3): emisoras de radio favoritas y recientes.
+    onUpgrade: (db, oldVersion, _) async {
+      if (oldVersion < 2) await _createRadio(db);
+    },
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
     onCreate: (db, _) async {
       final b = db.batch();
@@ -72,6 +76,23 @@ Future<Database> openAppDatabase() async {
         b.insert('genres', {'name': defaultGenres[i], 'position': i});
       }
       await b.commit(noResult: true);
+      await _createRadio(db);
     },
   );
 }
+
+Future<void> _createRadio(Database db) => db.execute('''
+  CREATE TABLE radio_stations (
+    uuid TEXT PRIMARY KEY,                 -- stationuuid de Radio Browser
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    favicon TEXT,
+    country TEXT,
+    country_code TEXT,
+    tags TEXT,
+    codec TEXT,
+    bitrate INTEGER,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    favorite_at INTEGER,
+    last_played_at INTEGER
+  )''');

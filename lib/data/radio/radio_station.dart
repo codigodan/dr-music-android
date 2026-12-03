@@ -1,0 +1,133 @@
+import '../models/track.dart';
+
+/// Emisora de Radio Browser (radio-browser.info).
+class RadioStation {
+  const RadioStation({
+    required this.uuid,
+    required this.name,
+    required this.url,
+    this.favicon,
+    this.country,
+    this.countryCode,
+    this.tags = const [],
+    this.codec,
+    this.bitrate,
+  });
+
+  final String uuid;
+  final String name;
+  final String url;
+  final String? favicon;
+  final String? country;
+  final String? countryCode;
+  final List<String> tags;
+  final String? codec;
+  final int? bitrate;
+
+  /// Nombre corto: muchas emisoras traen frecuencias, siglas y ciudades en el nombre.
+  String get shortName {
+    var n = name.trim();
+    for (final sep in [' - ', ' | ', ' – ', ' / ']) {
+      final i = n.indexOf(sep);
+      if (i >= 4) n = n.substring(0, i);
+    }
+    if (n.length > 40) {
+      final i = n.indexOf(' (');
+      if (i >= 4) n = n.substring(0, i);
+    }
+    return n.trim();
+  }
+
+  /// "Salsa, Vallenato · AAC+ 64 kbps"
+  String get details {
+    final parts = <String>[
+      if (tags.isNotEmpty) tags.take(3).map(_cap).join(', '),
+      if (codec != null && codec!.isNotEmpty && codec != 'UNKNOWN')
+        [codec!, if (bitrate != null && bitrate! > 0) '$bitrate kbps'].join(' '),
+    ];
+    return parts.join(' · ');
+  }
+
+  static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  factory RadioStation.fromApi(Map<String, dynamic> j) => RadioStation(
+        uuid: j['stationuuid'] as String,
+        name: ((j['name'] as String?) ?? '').trim(),
+        url: ((j['url_resolved'] as String?)?.isNotEmpty ?? false) ? j['url_resolved'] as String : j['url'] as String,
+        favicon: (j['favicon'] as String?)?.isEmpty ?? true ? null : j['favicon'] as String,
+        country: (j['country'] as String?)?.isEmpty ?? true ? null : j['country'] as String,
+        countryCode: (j['countrycode'] as String?)?.isEmpty ?? true ? null : j['countrycode'] as String,
+        tags: ((j['tags'] as String?) ?? '').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList(),
+        codec: j['codec'] as String?,
+        bitrate: (j['bitrate'] as num?)?.toInt(),
+      );
+
+  Map<String, Object?> toRow() => {
+        'uuid': uuid,
+        'name': name,
+        'url': url,
+        'favicon': favicon,
+        'country': country,
+        'country_code': countryCode,
+        'tags': tags.join(','),
+        'codec': codec,
+        'bitrate': bitrate,
+      };
+
+  factory RadioStation.fromRow(Map<String, Object?> r) => RadioStation(
+        uuid: r['uuid'] as String,
+        name: r['name'] as String,
+        url: r['url'] as String,
+        favicon: r['favicon'] as String?,
+        country: r['country'] as String?,
+        countryCode: r['country_code'] as String?,
+        tags: ((r['tags'] as String?) ?? '').split(',').where((t) => t.isNotEmpty).toList(),
+        codec: r['codec'] as String?,
+        bitrate: r['bitrate'] as int?,
+      );
+
+  /// Como "canción" para el reproductor y la notificación.
+  Track toTrack() => Track(
+        id: '${Track.radioPrefix}$uuid',
+        title: shortName,
+        artist: ['Radio en vivo', ?(country == null ? null : countryName(countryCode, country!))].join(' · '),
+        artUri: favicon,
+      );
+
+  @override
+  bool operator ==(Object other) => other is RadioStation && other.uuid == uuid;
+
+  @override
+  int get hashCode => uuid.hashCode;
+}
+
+/// País de Radio Browser.
+class RadioCountry {
+  const RadioCountry(this.code, this.name, this.stations);
+  final String code;
+  final String name;
+  final int stations;
+}
+
+/// Bandera a partir del código ISO ("CO" → 🇨🇴).
+String flagOf(String code) => code.length != 2
+    ? '🌐'
+    : String.fromCharCodes(code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 65));
+
+/// Nombre del país en español (Radio Browser los da en inglés).
+String countryName(String? code, String fallback) => _es[code?.toUpperCase()] ?? fallback;
+
+const _es = {
+  'CO': 'Colombia', 'MX': 'México', 'AR': 'Argentina', 'CL': 'Chile', 'PE': 'Perú', 'EC': 'Ecuador',
+  'VE': 'Venezuela', 'BO': 'Bolivia', 'PY': 'Paraguay', 'UY': 'Uruguay', 'BR': 'Brasil', 'PA': 'Panamá',
+  'CR': 'Costa Rica', 'NI': 'Nicaragua', 'HN': 'Honduras', 'SV': 'El Salvador', 'GT': 'Guatemala',
+  'CU': 'Cuba', 'DO': 'República Dominicana', 'PR': 'Puerto Rico', 'ES': 'España', 'US': 'Estados Unidos',
+  'CA': 'Canadá', 'GB': 'Reino Unido', 'IE': 'Irlanda', 'FR': 'Francia', 'DE': 'Alemania', 'IT': 'Italia',
+  'PT': 'Portugal', 'NL': 'Países Bajos', 'BE': 'Bélgica', 'CH': 'Suiza', 'AT': 'Austria', 'SE': 'Suecia',
+  'NO': 'Noruega', 'DK': 'Dinamarca', 'FI': 'Finlandia', 'PL': 'Polonia', 'GR': 'Grecia', 'TR': 'Turquía',
+  'RU': 'Rusia', 'UA': 'Ucrania', 'JP': 'Japón', 'CN': 'China', 'KR': 'Corea del Sur', 'IN': 'India',
+  'AU': 'Australia', 'NZ': 'Nueva Zelanda', 'ZA': 'Sudáfrica', 'EG': 'Egipto', 'MA': 'Marruecos',
+  'NG': 'Nigeria', 'JM': 'Jamaica', 'HT': 'Haití', 'TT': 'Trinidad y Tobago', 'CZ': 'Chequia',
+  'HU': 'Hungría', 'RO': 'Rumania', 'IL': 'Israel', 'SA': 'Arabia Saudita', 'AE': 'Emiratos Árabes Unidos',
+  'PH': 'Filipinas', 'ID': 'Indonesia', 'TH': 'Tailandia', 'VN': 'Vietnam', 'MY': 'Malasia',
+};

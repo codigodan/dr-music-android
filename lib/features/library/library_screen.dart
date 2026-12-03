@@ -9,7 +9,7 @@ import '../../widgets/playlist_picker.dart';
 import 'collection_screens.dart';
 import 'collection_widgets.dart';
 
-/// Biblioteca: Tus me gusta, Descargas, Historial, listas, artistas, álbumes y géneros.
+/// Biblioteca: Tus me gusta, Descargas, En tu celular, Historial, listas, artistas, álbumes y géneros.
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
@@ -67,6 +67,12 @@ class LibraryScreen extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          _Row(
+            icon: LucideIcons.smartphone,
+            title: 'En tu celular',
+            trailing: '${lib.offlineSongs.length}',
+            onTap: () => context.push('/biblioteca/celular'),
           ),
           _Row(icon: LucideIcons.history, title: 'Historial', onTap: () => context.push('/biblioteca/historial')),
           _Row(

@@ -11,11 +11,15 @@ import 'app/router.dart';
 import 'app/theme.dart';
 import 'data/downloads/download_manager.dart';
 import 'data/library/library_repository.dart';
+import 'data/local/local_music.dart';
+import 'data/radio/radio_browser.dart';
+import 'data/radio/radio_repository.dart';
 import 'data/youtube/youtube_repository.dart';
 import 'data/youtube/ytdlp.dart';
 import 'dev/autotest.dart';
 import 'dev/autotest_cold.dart';
 import 'dev/autotest_f2.dart';
+import 'dev/autotest_f3.dart';
 import 'dev/diag_download.dart';
 import 'dev/diag_load.dart';
 import 'player/dr_audio_handler.dart';
@@ -34,7 +38,7 @@ Future<void> main() async {
     for (final k in ['settings.legalAccepted', 'settings.batteryPromptShown']) k: prefs.getBool(k) ?? false,
   };
   final savedRecent = prefs.getStringList('search.recent');
-  if (autotestEnabled || f2TestEnabled) {
+  if (autotestEnabled || f2TestEnabled || f3TestEnabled) {
     // La prueba automática no debe abrir los diálogos de primera vez.
     await prefs.setBool('settings.legalAccepted', true);
     await prefs.setBool('settings.batteryPromptShown', true);
@@ -53,12 +57,19 @@ Future<void> main() async {
   };
   final downloads = DownloadManager(repo.ytdlp, library, prefs, repo.foreground);
   unawaited(downloads.verifyFiles());
+  // Música del celular: se lee al arrancar si ya hay permiso (si no, se pide en la Biblioteca).
+  unawaited(() async {
+    if (await localMusic.hasPermission()) library.setLocalSongs(await localMusic.scan());
+  }().catchError((Object e) => debugPrint('música local: $e')));
+  final radio = RadioRepository(library.database);
+  await radio.load();
+  final radioApi = RadioBrowser();
 
   final session = await AudioSession.instance;
   await session.configure(const AudioSessionConfiguration.music());
 
   final handler = await AudioService.init(
-    builder: () => DrAudioHandler(repo, library),
+    builder: () => DrAudioHandler(repo, library, radio, radioApi),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.drmusic.free.playback',
       androidNotificationChannelName: 'Reproducción',
@@ -78,6 +89,8 @@ Future<void> main() async {
       audioHandlerProvider.overrideWithValue(handler),
       libraryProvider.overrideWithValue(library),
       downloadManagerProvider.overrideWith((ref) => downloads),
+      radioRepositoryProvider.overrideWithValue(radio),
+      radioBrowserProvider.overrideWithValue(radioApi),
     ],
     child: const DrMusicApp(),
   ));
@@ -89,6 +102,12 @@ Future<void> main() async {
         await prefs.remove('search.recent');
       } else {
         await prefs.setStringList('search.recent', savedRecent);
+      }
+    }));
+  } else if (f3TestEnabled) {
+    unawaited(runF3Test(handler, library, radio, radioApi, prefs).whenComplete(() async {
+      for (final e in savedPrefs.entries) {
+        await prefs.setBool(e.key, e.value);
       }
     }));
   } else if (const String.fromEnvironment('DIAG') == 'descarga') {

@@ -2,8 +2,10 @@ import 'package:audio_service/audio_service.dart';
 
 import '../../core/title_parser.dart';
 
-/// Una canción. Por ahora todas vienen de YouTube (id de 11 caracteres);
-/// las descargadas tienen además [localUri] y suenan sin internet.
+/// Una canción, de tres orígenes según su id:
+/// - YouTube (id de 11 caracteres); las descargadas tienen además [localUri].
+/// - Música del celular: `local:<id de MediaStore>`, con [localUri].
+/// - Emisora de radio: `radio:<uuid de Radio Browser>` (solo para reproducir).
 class Track {
   const Track({
     required this.id,
@@ -15,7 +17,11 @@ class Track {
     this.label,
     this.localUri,
     this.liked = false,
+    this.artUri,
   });
+
+  static const localPrefix = 'local:';
+  static const radioPrefix = 'radio:';
 
   final String id;
   final String title;
@@ -31,7 +37,18 @@ class Track {
   final String? localUri;
   final bool liked;
 
-  bool get isDownloaded => localUri != null;
+  /// Carátula que no sale de YouTube: archivo (música local) o logo de la emisora.
+  final String? artUri;
+
+  bool get isLocal => id.startsWith(localPrefix);
+  bool get isRadio => id.startsWith(radioPrefix);
+  bool get isYoutube => !isLocal && !isRadio;
+
+  /// Descargada desde YouTube (las locales también tienen [localUri], pero no son descargas).
+  bool get isDownloaded => localUri != null && isYoutube;
+
+  /// Suena sin internet (descargada o guardada en el celular).
+  bool get isOffline => localUri != null;
   bool get isLong => label != null;
 
   /// Miniatura 16:9 sin franjas negras (siempre existe).
@@ -64,6 +81,7 @@ class Track {
     String? localUri,
     bool clearLocalUri = false,
     bool? liked,
+    String? artUri,
   }) =>
       Track(
         id: id,
@@ -75,6 +93,7 @@ class Track {
         label: label,
         localUri: clearLocalUri ? null : (localUri ?? this.localUri),
         liked: liked ?? this.liked,
+        artUri: artUri ?? this.artUri,
       );
 
   MediaItem toMediaItem() => MediaItem(
@@ -84,7 +103,9 @@ class Track {
         album: album,
         genre: genre,
         duration: duration,
-        artUri: Uri.parse(thumbnail),
+        artUri: artUri != null
+            ? (artUri!.startsWith('/') ? Uri.file(artUri!) : Uri.parse(artUri!))
+            : (isYoutube ? Uri.parse(thumbnail) : null),
         extras: {
           'liked': liked,
           'label': ?label,
@@ -102,5 +123,6 @@ class Track {
         label: m.extras?['label'] as String?,
         localUri: m.extras?['localUri'] as String?,
         liked: m.extras?['liked'] == true,
+        artUri: m.artUri == null ? null : (m.artUri!.isScheme('file') ? m.artUri!.toFilePath() : m.artUri.toString()),
       );
 }

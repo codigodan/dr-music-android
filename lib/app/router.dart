@@ -6,8 +6,10 @@ import '../features/library/collection_screens.dart';
 import '../features/library/downloads_screen.dart';
 import '../features/library/history_screen.dart';
 import '../features/library/library_screen.dart';
+import '../features/library/phone_music_screen.dart';
 import '../features/library/playlist_screen.dart';
 import '../features/now_playing/now_playing_screen.dart';
+import '../features/radio/radio_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/about_screen.dart';
 import '../features/settings/battery_guide_screen.dart';
@@ -40,12 +42,16 @@ final appRouter = GoRouter(
           ),
         ]),
         StatefulShellBranch(routes: [
+          GoRoute(path: '/radio', builder: (_, _) => const RadioScreen()),
+        ]),
+        StatefulShellBranch(routes: [
           GoRoute(
             path: '/biblioteca',
             builder: (_, _) => const LibraryScreen(),
             routes: [
               GoRoute(path: 'megusta', builder: (_, _) => const LikedScreen()),
               GoRoute(path: 'descargas', builder: (_, _) => const DownloadsScreen()),
+              GoRoute(path: 'celular', builder: (_, _) => const PhoneMusicScreen()),
               GoRoute(path: 'historial', builder: (_, _) => const HistoryScreen()),
               GoRoute(path: 'lista/:id', builder: (_, s) => PlaylistScreen(id: int.parse(s.pathParameters['id']!))),
               GoRoute(

@@ -119,6 +119,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             destinations: const [
               NavigationDestination(icon: Icon(LucideIcons.house), label: 'Inicio'),
               NavigationDestination(icon: Icon(LucideIcons.search), label: 'Buscar'),
+              NavigationDestination(icon: Icon(LucideIcons.radio), label: 'Radio'),
               NavigationDestination(icon: Icon(LucideIcons.library), label: 'Biblioteca'),
               NavigationDestination(icon: Icon(LucideIcons.settings), label: 'Ajustes'),
             ],
