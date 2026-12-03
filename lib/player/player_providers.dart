@@ -6,12 +6,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/downloads/download_manager.dart';
 import '../data/library/library_repository.dart';
+import '../data/lyrics/lrclib.dart';
+import '../data/lyrics/lyrics.dart';
 import '../data/models/track.dart';
 import '../data/radio/radio_browser.dart';
 import '../data/radio/radio_repository.dart';
 import '../data/radio/radio_station.dart';
 
 import '../data/youtube/youtube_repository.dart';
+import '../core/app_settings.dart';
 import 'dr_audio_handler.dart';
 
 /// Se reemplazan en main() con las instancias reales.
@@ -109,3 +112,24 @@ final radioTopProvider = FutureProvider.family<List<RadioStation>, String>(
 
 final radioCountriesProvider =
     FutureProvider<List<RadioCountry>>((ref) => ref.watch(radioBrowserProvider).countries());
+
+// ------------------------------------------------------------------ letras (F4)
+
+final lyricsStoreProvider = Provider<LyricsStore>((ref) => throw UnimplementedError());
+
+/// Letra de una canción. Se pide por la canción entera (título, artista y
+/// duración) pero se guarda por su id. Se vuelve a leer si cambia el ajuste de
+/// sincronía o la búsqueda en internet.
+final lyricsProvider = FutureProvider.family<Lyrics, LyricsQuery>((ref, q) async {
+  final t = Track(id: q.id, title: q.title, artist: q.artist, duration: q.duration);
+  final store = ref.watch(lyricsStoreProvider);
+  final enabled = ref.watch(appSettingsProvider.select((s) => s.lyricsEnabled));
+  final sub = store.changes.stream.where((k) => k == t.id).listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  return store.get(t, fetch: enabled);
+});
+
+/// Lo que hace falta para buscar una letra (con igualdad por valor, para el family).
+typedef LyricsQuery = ({String id, String title, String artist, Duration? duration});
+
+LyricsQuery lyricsQueryOf(Track t) => (id: t.id, title: t.title, artist: t.artist, duration: t.duration);

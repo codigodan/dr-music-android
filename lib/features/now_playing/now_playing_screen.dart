@@ -399,7 +399,7 @@ class _Actions extends ConsumerWidget {
           AppColors.textDim,
           () => showPlaylistPicker(context, ref, [track]),
         ),
-        action(LucideIcons.listMusic, 'A continuación', AppColors.textDim, () => showQueueSheet(context)),
+        action(LucideIcons.micVocal, 'Letra', AppColors.textDim, () => context.push('/letra')),
         action(LucideIcons.ellipsis, 'Más', AppColors.textDim, () => showTrackMenu(context, ref, track)),
       ],
     );

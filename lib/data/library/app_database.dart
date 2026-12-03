@@ -9,10 +9,11 @@ Future<Database> openAppDatabase() async {
   final dir = await getDatabasesPath();
   return openDatabase(
     p.join(dir, 'dr_music.db'),
-    version: 2,
-    // v2 (F3): emisoras de radio favoritas y recientes.
+    version: 3,
+    // v2 (F3): emisoras de radio favoritas y recientes. v3 (F4): letras.
     onUpgrade: (db, oldVersion, _) async {
       if (oldVersion < 2) await _createRadio(db);
+      if (oldVersion < 3) await _createLyrics(db);
     },
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
     onCreate: (db, _) async {
@@ -77,6 +78,7 @@ Future<Database> openAppDatabase() async {
       }
       await b.commit(noResult: true);
       await _createRadio(db);
+      await _createLyrics(db);
     },
   );
 }
@@ -95,4 +97,15 @@ Future<void> _createRadio(Database db) => db.execute('''
     favorite INTEGER NOT NULL DEFAULT 0,
     favorite_at INTEGER,
     last_played_at INTEGER
+  )''');
+
+Future<void> _createLyrics(Database db) => db.execute('''
+  CREATE TABLE lyrics (
+    key TEXT PRIMARY KEY,                  -- id de la canción (YouTube o local:)
+    status TEXT NOT NULL,                  -- synced / plain / instrumental / none
+    synced TEXT,                           -- LRC con tiempos
+    plain TEXT,
+    lrclib_id INTEGER,
+    fetched_at INTEGER NOT NULL,
+    offset_ms INTEGER NOT NULL DEFAULT 0   -- ajuste de sincronía del usuario
   )''');

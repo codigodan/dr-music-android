@@ -48,6 +48,16 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: ref.read(appSettingsProvider.notifier).setPrefetchSearch,
           ),
           const _StartTimings(),
+          const _Header('Letras'),
+          SwitchListTile(
+            secondary: const Icon(LucideIcons.micVocal),
+            title: const Text('Buscar letras en internet'),
+            subtitle: const Text(
+                'Letras sincronizadas de LRCLIB (lrclib.net) para la pantalla de letra y el karaoke. '
+                'Las ya guardadas se ven aunque esté apagado y sin internet.'),
+            value: settings.lyricsEnabled,
+            onChanged: ref.read(appSettingsProvider.notifier).setLyricsEnabled,
+          ),
           const _Header('Información'),
           ListTile(
             leading: const Icon(LucideIcons.info),

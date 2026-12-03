@@ -39,5 +39,8 @@ class SystemChannel {
   static Future<Map<String, String>> countryNames(List<String> codes) async =>
       (await _ch.invokeMapMethod<String, String>('countryNames', {'codes': codes})) ?? const {};
 
+  /// Mantiene la pantalla encendida mientras se ve el karaoke.
+  static Future<void> keepScreenOn(bool on) => _ch.invokeMethod<void>('keepScreenOn', {'on': on});
+
   static Future<String?> openNotificationSettings() => _ch.invokeMethod<String>('openNotificationSettings');
 }

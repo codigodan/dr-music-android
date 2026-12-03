@@ -107,6 +107,15 @@ class SystemBridge(private val activity: Activity, messenger: BinaryMessenger) :
                 )
             )
             "openAppDetails" -> result.success(tryStart(appDetails()))
+            // Pantalla siempre encendida (karaoke).
+            "keepScreenOn" -> {
+                val on = call.argument<Boolean>("on") == true
+                activity.runOnUiThread {
+                    val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+                }
+                result.success(null)
+            }
             // Nombres de países en español (Radio Browser los da en inglés).
             "countryNames" -> {
                 val es = java.util.Locale("es")

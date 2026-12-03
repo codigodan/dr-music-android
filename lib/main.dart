@@ -15,6 +15,8 @@ import 'data/local/local_music.dart';
 import 'data/radio/radio_browser.dart';
 import 'data/radio/radio_repository.dart';
 import 'data/radio/world.dart';
+import 'data/lyrics/lrclib.dart';
+import 'data/lyrics/lyrics.dart';
 import 'data/youtube/youtube_repository.dart';
 import 'data/youtube/ytdlp.dart';
 import 'dev/autotest.dart';
@@ -66,6 +68,7 @@ Future<void> main() async {
   await radio.load();
   final radioApi = RadioBrowser();
   unawaited(loadCountryNames());
+  final lyrics = LyricsStore(library.database);
 
   final session = await AudioSession.instance;
   await session.configure(const AudioSessionConfiguration.music());
@@ -84,6 +87,14 @@ Future<void> main() async {
     ),
   );
 
+  // La letra de cada canción se busca al empezar a sonar: al abrirla ya está
+  // lista, y queda guardada para verla sin internet.
+  handler.mediaItem.map((m) => m?.id).distinct().listen((_) {
+    final t = handler.current;
+    if (t == null || t.isRadio || !(prefs.getBool('settings.lyricsEnabled') ?? true)) return;
+    unawaited(lyrics.get(t).catchError((Object e) => const Lyrics(LyricsStatus.unavailable)));
+  });
+
   runApp(ProviderScope(
     overrides: [
       prefsProvider.overrideWithValue(prefs),
@@ -93,6 +104,7 @@ Future<void> main() async {
       downloadManagerProvider.overrideWith((ref) => downloads),
       radioRepositoryProvider.overrideWithValue(radio),
       radioBrowserProvider.overrideWithValue(radioApi),
+      lyricsStoreProvider.overrideWithValue(lyrics),
     ],
     child: const DrMusicApp(),
   ));

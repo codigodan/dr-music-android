@@ -8,6 +8,8 @@ import '../features/library/history_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/library/phone_music_screen.dart';
 import '../features/library/playlist_screen.dart';
+import '../features/lyrics/karaoke_screen.dart';
+import '../features/lyrics/lyrics_screen.dart';
 import '../features/now_playing/now_playing_screen.dart';
 import '../features/radio/radio_screen.dart';
 import '../features/radio/world_screen.dart';
@@ -96,6 +98,20 @@ final appRouter = GoRouter(
           ),
         ]),
       ],
+    ),
+    GoRoute(
+      path: '/letra',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, _) => const LyricsScreen(),
+    ),
+    GoRoute(
+      path: '/karaoke',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (_, state) => CustomTransitionPage(
+        key: state.pageKey,
+        child: const KaraokeScreen(),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+      ),
     ),
     GoRoute(
       path: '/reproduciendo',

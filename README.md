@@ -14,7 +14,7 @@ anuncios.
 | F1 | Buscar y reproducir desde YouTube con yt-dlp, música en segundo plano, controles en la notificación y en la pantalla de bloqueo, botón "Actualizar YouTube (yt-dlp)" y guía de batería para Xiaomi/HyperOS | Lista |
 | F2 | Favoritas, listas de reproducción, descargas (M4A/AAC, u Opus si no hay M4A), biblioteca, historial y mixes automáticos | Lista |
 | F3 | Música local del celular y radio en vivo ([Radio Browser](https://www.radio-browser.info)): países por continente, "Sorpréndeme" y géneros de todo el mundo | Lista |
-| F4 | Letras sincronizadas (LRCLIB) y modo karaoke | Pendiente |
+| F4 | Letras sincronizadas ([LRCLIB](https://lrclib.net)) que se guardan para verlas sin internet, ajuste de sincronía y modo karaoke a pantalla completa | En curso |
 | F5 | Diseño final, mapa interactivo de la radio (tocar un lugar y oír sus emisoras), bienvenida con nombre, fondos personalizados, APK firmado y publicación | Pendiente |
 
 ## Instalación

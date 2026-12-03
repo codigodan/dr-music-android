@@ -12,6 +12,7 @@ class AppSettings {
     required this.autostartDone,
     required this.batteryPromptShown,
     required this.recentSearches,
+    required this.lyricsEnabled,
   });
 
   /// Precargar el primer resultado de cada búsqueda.
@@ -23,12 +24,16 @@ class AppSettings {
   final bool batteryPromptShown;
   final List<String> recentSearches;
 
+  /// Buscar letras en LRCLIB (las ya guardadas se ven aunque esté apagado).
+  final bool lyricsEnabled;
+
   AppSettings copyWith({
     bool? prefetchSearch,
     bool? legalAccepted,
     bool? autostartDone,
     bool? batteryPromptShown,
     List<String>? recentSearches,
+    bool? lyricsEnabled,
   }) =>
       AppSettings(
         prefetchSearch: prefetchSearch ?? this.prefetchSearch,
@@ -36,6 +41,7 @@ class AppSettings {
         autostartDone: autostartDone ?? this.autostartDone,
         batteryPromptShown: batteryPromptShown ?? this.batteryPromptShown,
         recentSearches: recentSearches ?? this.recentSearches,
+        lyricsEnabled: lyricsEnabled ?? this.lyricsEnabled,
       );
 }
 
@@ -45,6 +51,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   static const _kAutostart = 'settings.autostartDone';
   static const _kBatteryPrompt = 'settings.batteryPromptShown';
   static const _kRecent = 'search.recent';
+  static const _kLyrics = 'settings.lyricsEnabled';
 
   @override
   AppSettings build() {
@@ -55,12 +62,18 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       autostartDone: p.getBool(_kAutostart) ?? false,
       batteryPromptShown: p.getBool(_kBatteryPrompt) ?? false,
       recentSearches: p.getStringList(_kRecent) ?? const [],
+      lyricsEnabled: p.getBool(_kLyrics) ?? true,
     );
   }
 
   void setPrefetchSearch(bool v) {
     ref.read(prefsProvider).setBool(_kPrefetch, v);
     state = state.copyWith(prefetchSearch: v);
+  }
+
+  void setLyricsEnabled(bool v) {
+    ref.read(prefsProvider).setBool(_kLyrics, v);
+    state = state.copyWith(lyricsEnabled: v);
   }
 
   void acceptLegal() {
