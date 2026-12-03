@@ -24,8 +24,16 @@ class DownloadTask {
 /// Mientras hay descargas se muestra una notificación (servicio en primer plano)
 /// para que HyperOS no corte la descarga con la app en segundo plano.
 class DownloadManager extends ChangeNotifier {
-  DownloadManager(this._yt, this._library, this._prefs) {
+  DownloadManager(this._yt, this._library, this._prefs, [this._priority]) {
     _sub = _yt.downloadProgress.listen(_onProgress);
+    // Mientras se prepara una canción pedida, no arrancan descargas nuevas.
+    _priority?.addListener(() {
+      if (_priority.value == 0) {
+        _pump();
+      } else {
+        _yieldToPlayback();
+      }
+    });
     _restore();
   }
 
@@ -33,12 +41,16 @@ class DownloadManager extends ChangeNotifier {
   static const _prefsKey = 'downloads.queue';
 
   final YtDlp _yt;
+  final ValueListenable<int>? _priority;
   final LibraryRepository _library;
   final SharedPreferences _prefs;
   late final StreamSubscription<DownloadProgress> _sub;
 
   final _tasks = <String, DownloadTask>{};
   final _cancelled = <String>{};
+
+  /// Descargas detenidas para dar prioridad a una canción pedida: vuelven a la cola.
+  final _requeued = <String>{};
   int _running = 0;
   int _doneInSession = 0;
   Timer? _notifyTimer;
@@ -130,8 +142,20 @@ class DownloadManager extends ChangeNotifier {
 
   // ------------------------------------------------------------------ cola
 
+  /// Una canción pedida se está preparando: las descargas que aún están resolviendo el
+  /// video con yt-dlp (0 %) se detienen y vuelven a la cola; las que ya bajan el audio siguen.
+  void _yieldToPlayback() {
+    for (final t in _tasks.values) {
+      if (t.status == DownloadStatus.downloading && t.progress == 0) {
+        debugPrint('DRDL en pausa por prioridad ${t.track.id}');
+        _requeued.add(t.track.id);
+        unawaited(_yt.cancelDownload(t.track.id));
+      }
+    }
+  }
+
   void _pump() {
-    while (_running < _maxParallel) {
+    while (_running < _maxParallel && (_priority?.value ?? 0) == 0) {
       final next = _tasks.values.where((t) => t.status == DownloadStatus.queued).firstOrNull;
       if (next == null) break;
       _running++;
@@ -160,12 +184,19 @@ class DownloadManager extends ChangeNotifier {
         artist: r.artist,
         album: r.album,
       );
+      _requeued.remove(t.id);
       _tasks.remove(t.id);
       _doneInSession++;
       debugPrint('DRDL listo ${t.id} en ${sw.elapsedMilliseconds} ms: ${r.ext} ${r.size} bytes ${r.uri}');
       messages.add('Descargada: ${r.track ?? t.title}');
     } catch (e) {
       if (_cancelled.remove(t.id)) return;
+      if (_requeued.remove(t.id)) {
+        task
+          ..status = DownloadStatus.queued
+          ..progress = 0;
+        return;
+      }
       debugPrint('DRDL error ${t.id}: $e');
       task
         ..status = DownloadStatus.failed

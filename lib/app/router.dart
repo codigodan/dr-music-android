@@ -15,10 +15,10 @@ import '../features/settings/settings_screen.dart';
 import 'shell.dart';
 import 'theme.dart';
 
-final _rootKey = GlobalKey<NavigatorState>();
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final appRouter = GoRouter(
-  navigatorKey: _rootKey,
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/',
   routes: [
     StatefulShellRoute.indexedStack(
@@ -80,7 +80,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/reproduciendo',
-      parentNavigatorKey: _rootKey,
+      parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (_, state) => CustomTransitionPage(
         key: state.pageKey,
         child: const NowPlayingScreen(),

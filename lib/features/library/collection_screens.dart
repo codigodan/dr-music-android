@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../data/library/library_repository.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
+import '../../widgets/playlist_picker.dart';
 import '../../widgets/track_tile.dart';
 import 'collection_widgets.dart';
 
@@ -197,18 +198,7 @@ class GroupsScreen extends ConsumerWidget {
               tooltip: 'Nuevo género',
               icon: const Icon(LucideIcons.plus),
               onPressed: () async {
-                final controller = TextEditingController();
-                final name = await showDialog<String>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Nuevo género'),
-                    content: TextField(controller: controller, autofocus: true),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Crear')),
-                    ],
-                  ),
-                );
+                final name = await promptName(context, title: 'Nuevo género', action: 'Crear');
                 if (name != null && name.isNotEmpty) await lib.createGenre(name);
               },
             ),

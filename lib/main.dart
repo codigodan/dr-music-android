@@ -17,6 +17,7 @@ import 'dev/autotest.dart';
 import 'dev/autotest_cold.dart';
 import 'dev/autotest_f2.dart';
 import 'dev/diag_download.dart';
+import 'dev/diag_load.dart';
 import 'player/dr_audio_handler.dart';
 import 'player/player_providers.dart';
 
@@ -50,7 +51,7 @@ Future<void> main() async {
       unawaited(library.applyMusicMetadata(id, title: s.track, artist: s.artist, album: s.album));
     }
   };
-  final downloads = DownloadManager(repo.ytdlp, library, prefs);
+  final downloads = DownloadManager(repo.ytdlp, library, prefs, repo.foreground);
   unawaited(downloads.verifyFiles());
 
   final session = await AudioSession.instance;
@@ -80,7 +81,9 @@ Future<void> main() async {
     ],
     child: const DrMusicApp(),
   ));
-  if (f2TestEnabled) {
+  if (const String.fromEnvironment('DIAG') == 'carga') {
+    unawaited(runLoadDiagnostic(repo.ytdlp));
+  } else if (f2TestEnabled) {
     unawaited(runF2Test(handler, repo, library, downloads, prefs, savedPrefs).whenComplete(() async {
       if (savedRecent == null) {
         await prefs.remove('search.recent');

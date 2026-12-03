@@ -66,7 +66,11 @@ class HomeScreen extends ConsumerWidget {
             const SliverToBoxAdapter(child: _SectionTitle('Tus mixes')),
             SliverToBoxAdapter(child: _MixRow(mixes: mixes)),
           ] else
-            const SliverToBoxAdapter(child: _MixesHint()),
+            SliverToBoxAdapter(
+              child: _MixesHint(
+                missing: LibraryRepository.mixMinSongs - ref.read(libraryProvider).songCount,
+              ),
+            ),
           const SliverToBoxAdapter(child: _SectionTitle('Explorar')),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -289,22 +293,24 @@ class _MixRow extends StatelessWidget {
 }
 
 class _MixesHint extends StatelessWidget {
-  const _MixesHint();
+  const _MixesHint({required this.missing});
+  final int missing;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: Row(
-          children: [
-            Icon(LucideIcons.sparkles, color: AppColors.textFaint, size: 20),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Tus mixes aparecen cuando escuches, descargues o des "Me gusta" a unas cuantas canciones.',
-                style: TextStyle(color: AppColors.textDim, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final n = missing < 1 ? 1 : missing;
+    final text = n == 1
+        ? 'Escucha 1 canción más (al menos 30 s), descárgala o dale Me gusta para tu primer mix.'
+        : 'Escucha $n canciones más (al menos 30 s cada una), descárgalas o dales Me gusta para tu primer mix.';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Row(
+        children: [
+          const Icon(LucideIcons.sparkles, color: AppColors.textFaint, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(color: AppColors.textDim, fontSize: 13))),
+        ],
+      ),
+    );
+  }
 }

@@ -451,9 +451,15 @@ class LibraryRepository {
 
   // ------------------------------------------------------------ mixes
 
+  /// Canciones mínimas para un mix (el Mix diario sale con estas; los demás también).
+  static const mixMinSongs = 3;
+
+  /// Canciones que la app conoce (escuchadas, con Me gusta o descargadas).
+  int get songCount => _songs.length;
+
   /// Mixes automáticos a partir del historial (misma idea que backend/mixes.py).
   Future<List<Mix>> mixes({DateTime? today}) async {
-    const minSongs = 5, maxSongs = 50;
+    const minSongs = mixMinSongs, maxSongs = 50;
     final now = today ?? DateTime.now();
     final day = '${now.year}-${now.month}-${now.day}';
     final songs = _songs.values.toList();
@@ -490,7 +496,7 @@ class LibraryRepository {
     int score(List<Track> l) =>
         l.fold(0, (s, t) => s + (month[t.id] ?? 0) * 3 + (_stats[t.id]?.playCount ?? 0)) +
         (l.any((t) => t.liked) ? 1 : 0);
-    final candidates = byArtist.entries.where((e) => e.value.length >= 4).toList()
+    final candidates = byArtist.entries.where((e) => e.value.length >= minSongs).toList()
       ..sort((a, b) {
         final c = score(b.value).compareTo(score(a.value));
         return c != 0 ? c : b.value.length.compareTo(a.value.length);

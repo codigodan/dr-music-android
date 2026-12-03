@@ -8,33 +8,57 @@ import '../player/player_providers.dart';
 
 /// Pide un nombre (crear o renombrar lista, nuevo género). Devuelve null si se cancela.
 Future<String?> promptName(BuildContext context,
-    {required String title, String initial = '', String action = 'Guardar', String hint = 'Nombre'}) {
-  final controller = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) {
-      void submit() {
-        final v = controller.text.trim();
-        if (v.isNotEmpty) Navigator.pop(ctx, v);
-      }
+        {required String title, String initial = '', String action = 'Guardar', String hint = 'Nombre'}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _NameDialog(title: title, initial: initial, action: action, hint: hint),
+    );
 
-      return AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          maxLength: 60,
-          decoration: InputDecoration(hintText: hint),
-          onSubmitted: (_) => submit(),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: submit, child: Text(action)),
-        ],
-      );
-    },
-  ).whenComplete(controller.dispose);
+/// El diálogo es dueño de su controlador: lo libera cuando el diálogo se destruye
+/// (después de la animación de cierre), no al devolver el resultado.
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.title, required this.initial, required this.action, required this.hint});
+  final String title;
+  final String initial;
+  final String action;
+  final String hint;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _controller.text.trim();
+    if (v.isNotEmpty) Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        maxLength: 60,
+        decoration: InputDecoration(hintText: widget.hint),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(onPressed: _submit, child: Text(widget.action)),
+      ],
+    );
+  }
 }
 
 /// Confirmación simple (borrar). Devuelve true si se acepta.

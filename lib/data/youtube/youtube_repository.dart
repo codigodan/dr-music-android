@@ -145,16 +145,46 @@ class YoutubeRepository {
     if (cached != null && cached.isFresh) {
       return (cached, _prefetched.contains(id) ? StreamSource.prefetchDone : StreamSource.memory);
     }
-    final running = _inflight[id];
-    if (running != null) {
-      _promote(id);
-      try {
-        return (await running, StreamSource.prefetchWaiting);
-      } catch (_) {
-        // La precarga falló o se canceló: se resuelve de nuevo.
+    // Prioridad para la canción pedida: mientras se prepara se detienen las demás
+    // precargas y no arrancan precargas ni descargas nuevas (medido en el Redmi:
+    // sola ~19 s; con 2 precargas y 2 descargas en paralelo ~30 s).
+    _beginForeground(id);
+    try {
+      final running = _inflight[id];
+      if (running != null) {
+        _promote(id);
+        try {
+          return (await running, StreamSource.prefetchWaiting);
+        } catch (_) {
+          // La precarga falló o se canceló: se resuelve de nuevo.
+        }
       }
+      return (await _start(id, background: false), StreamSource.ytdlp);
+    } finally {
+      _endForeground();
     }
-    return (await _start(id, background: false), StreamSource.ytdlp);
+  }
+
+  /// Cuántas canciones pedidas por el usuario se están preparando (las descargas esperan).
+  final foreground = ValueNotifier<int>(0);
+
+  void _beginForeground(String id) {
+    foreground.value++;
+    for (final other in _runningBackground.where((x) => x != id && !_promoted.contains(x)).toList()) {
+      debugPrint('DRTIME precarga pausada por prioridad $other');
+      unawaited(_yt.cancel(other));
+    }
+  }
+
+  void _endForeground() {
+    foreground.value--;
+    if (foreground.value > 0) return;
+    // Se reanudan las precargas en fila.
+    while (_waiting.isNotEmpty && _backgroundRunning < _maxBackground) {
+      _backgroundRunning++;
+      final id = _waiting.keys.first;
+      _waiting.remove(id)!.complete(true);
+    }
   }
 
   /// Precarga [id] en segundo plano (sin errores visibles).
@@ -210,7 +240,7 @@ class YoutubeRepository {
   final _promoted = <String>{};
 
   Future<bool> _acquireBackgroundSlot(String id) {
-    if (_backgroundRunning < _maxBackground) {
+    if (_backgroundRunning < _maxBackground && foreground.value == 0) {
       _backgroundRunning++;
       return Future.value(true);
     }
@@ -220,7 +250,7 @@ class YoutubeRepository {
   }
 
   void _releaseBackgroundSlot() {
-    if (_waiting.isNotEmpty) {
+    if (_waiting.isNotEmpty && foreground.value == 0) {
       final id = _waiting.keys.first;
       _waiting.remove(id)!.complete(true); // el cupo pasa a la siguiente
     } else {

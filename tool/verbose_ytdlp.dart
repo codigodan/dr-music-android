@@ -8,7 +8,7 @@ void main() {
   runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('Diagnóstico yt-dlp -v')))));
   () async {
     await _ch.invokeMethod('init');
-    await _ch.invokeMethod('resolveVerbose', {'ids': ['oWBf9hfW_4Y', 'KNcaw0Ye69g', 'qSi2j6FM0dc']});
+    await _ch.invokeMethod('resolveVerbose', {'ids': ['oWBf9hfW_4Y']});
     debugPrint('DRVERBOSE_FIN');
   }();
 }
