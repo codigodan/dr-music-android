@@ -5,15 +5,15 @@ DR Music Free para escritorio, hecha en Flutter. Busca y reproduce música de Yo
 directamente desde el celular con [yt-dlp](https://github.com/yt-dlp/yt-dlp), sin servidor y sin
 anuncios.
 
-> **Estado:** en desarrollo (fase 2 de 5). F1 terminada.
+> **Estado:** en desarrollo (fase 3 de 5). F1 y F2 terminadas.
 
 ## Funciones
 
 | Fase | Funciones | Estado |
 |---|---|---|
 | F1 | Buscar y reproducir desde YouTube con yt-dlp, música en segundo plano, controles en la notificación y en la pantalla de bloqueo, botón "Actualizar YouTube (yt-dlp)" y guía de batería para Xiaomi/HyperOS | Lista |
-| F2 | Favoritas, listas de reproducción, descargas (M4A/AAC, u Opus si no hay M4A), biblioteca, historial y mixes automáticos | En curso |
-| F3 | Música local del celular y radio por países ([Radio Browser](https://www.radio-browser.info)) | Pendiente |
+| F2 | Favoritas, listas de reproducción, descargas (M4A/AAC, u Opus si no hay M4A), biblioteca, historial y mixes automáticos | Lista |
+| F3 | Música local del celular y radio por países ([Radio Browser](https://www.radio-browser.info)) | En curso |
 | F4 | Letras sincronizadas (LRCLIB) y modo karaoke | Pendiente |
 | F5 | Diseño final, bienvenida con nombre, fondos personalizados, APK firmado y publicación | Pendiente |
 
