@@ -60,7 +60,7 @@ Future<void> runF3Test(DrAudioHandler h, LibraryRepository lib, RadioRepository 
     check(salsa.isNotEmpty, 'buscar "salsa" en Colombia: ${salsa.length}');
     final caracol = await api.search('caracol', countryCode: 'CO');
     check(caracol.isNotEmpty, 'buscar "caracol" por nombre: ${caracol.length}');
-    final world = await api.byTag('vallenato');
+    final world = await api.byTag(['vallenato']);
     check(world.isNotEmpty, 'vallenato en todo el mundo: ${world.length}');
 
     // Sonar: se prueban las 8 primeras para saber cuántas conectan y en cuánto.

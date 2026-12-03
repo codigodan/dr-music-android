@@ -50,6 +50,11 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   List<RadioStation> _stations = [];
   int _stationIndex = -1;
   DateTime? _radioPausedAt;
+  // "Sorpréndeme": si una emisora no suena se pasa sola a la siguiente.
+  bool _skipBroken = false;
+  int _skips = 0;
+  int _skipDir = 1;
+  bool _stationSounded = false;
 
   /// Emisora que suena (null si suenan canciones).
   RadioStation? get currentStation =>
@@ -261,14 +266,22 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> skipToNext() async {
-    if (isRadio) return _playStation((_stationIndex + 1) % _stations.length);
+    if (isRadio) {
+      _skips = 0;
+      _skipDir = 1;
+      return _playStation((_stationIndex + 1) % _stations.length);
+    }
     final next = _nextIndex(userSkip: true);
     if (next != null) await _playIndex(next);
   }
 
   @override
   Future<void> skipToPrevious() async {
-    if (isRadio) return _playStation((_stationIndex - 1 + _stations.length) % _stations.length);
+    if (isRadio) {
+      _skips = 0;
+      _skipDir = -1;
+      return _playStation((_stationIndex - 1 + _stations.length) % _stations.length);
+    }
     if (_player.position > const Duration(seconds: 3) || _index <= 0) {
       await _player.seek(Duration.zero);
       return;
@@ -411,11 +424,25 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   // ---------------------------------------------------------------- radio
 
-  /// Pone una emisora; siguiente/anterior recorren [list].
-  Future<void> playRadio(List<RadioStation> list, int start) async {
+  /// Pone una emisora; siguiente/anterior recorren [list]. Con [skipBroken]
+  /// (Sorpréndeme) la que no conecte o no suene se cambia sola por la siguiente.
+  Future<void> playRadio(List<RadioStation> list, int start, {bool skipBroken = false}) async {
     if (list.isEmpty) return;
     _stations = List.of(list);
+    _skipBroken = skipBroken;
+    _skips = 0;
+    _skipDir = 1;
     await _playStation(start);
+  }
+
+  /// En Sorpréndeme, pasa a otra emisora si la actual falló. Hasta 8 intentos.
+  bool _trySkipBroken() {
+    if (!_skipBroken || _stationSounded || _skips >= 8 || _stations.length < 2) return false;
+    _skips++;
+    final n = _stations.length;
+    debugPrint('DRRADIO sorpréndeme: no suena, se prueba otra ($_skips)');
+    unawaited(_playStation((_stationIndex + _skipDir + n) % n));
+    return true;
   }
 
   Future<void> _playStation(int i) async {
@@ -430,6 +457,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     _stationIndex = i;
     _retried = false;
     _radioPausedAt = null;
+    _stationSounded = false;
     final s = _stations[i];
     final t = s.toTrack();
     final sw = Stopwatch()..start();
@@ -441,17 +469,30 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     unawaited(_radio.markPlayed(s).catchError((Object e) => debugPrint('radio: $e')));
     _radioApi.click(s.uuid);
     try {
-      await _player.setAudioSource(AudioSource.uri(Uri.parse(s.url)));
+      // Android solo deja salir tráfico cifrado; las emisoras http pasan por el
+      // proxy local de just_audio (se activa al poner cabeceras).
+      final uri = Uri.parse(s.url);
+      final source = uri.scheme == 'http'
+          ? AudioSource.uri(uri, headers: const {'User-Agent': 'DRMusicFree/1.0 (Android)'})
+          : AudioSource.uri(uri);
+      await _player.setAudioSource(source).timeout(const Duration(seconds: 15));
       if (token != _loadToken) return;
       preparing.add(null);
       if (_wantPlay) {
         unawaited(_player.play());
         unawaited(_measureStart(t, token, sw, StreamSource.radio));
+        if (_skipBroken) {
+          // Conectó pero no suena: se prueba otra.
+          unawaited(Future<void>.delayed(const Duration(seconds: 12), () {
+            if (token == _loadToken && _wantPlay && !_stationSounded) _trySkipBroken();
+          }));
+        }
       }
       _broadcast();
     } catch (e) {
       if (token != _loadToken) return;
       debugPrint('DRRADIO no conecta ${s.name}: $e');
+      if (_trySkipBroken()) return;
       preparing.add(null);
       _wantPlay = false;
       _broadcast();
@@ -460,6 +501,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _reconnectRadio() {
+    if (_trySkipBroken()) return;
     if (_retried || !_wantPlay) {
       if (_wantPlay) errors.add('Se cortó la radio. Revisa tu conexión.');
       _wantPlay = false;
@@ -509,6 +551,10 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     if (token != _loadToken) return;
+    if (source == StreamSource.radio) {
+      _stationSounded = true;
+      _skips = 0;
+    }
     final timing = StartTiming(t, sw.elapsed, source, DateTime.now());
     debugPrint('DRTIME toque→sonido "${t.title}": ${sw.elapsedMilliseconds} ms (${source.label})');
     startTimings.add([timing, ...startTimings.value].take(12).toList());

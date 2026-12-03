@@ -14,6 +14,7 @@ import 'data/library/library_repository.dart';
 import 'data/local/local_music.dart';
 import 'data/radio/radio_browser.dart';
 import 'data/radio/radio_repository.dart';
+import 'data/radio/world.dart';
 import 'data/youtube/youtube_repository.dart';
 import 'data/youtube/ytdlp.dart';
 import 'dev/autotest.dart';
@@ -64,6 +65,7 @@ Future<void> main() async {
   final radio = RadioRepository(library.database);
   await radio.load();
   final radioApi = RadioBrowser();
+  unawaited(loadCountryNames());
 
   final session = await AudioSession.instance;
   await session.configure(const AudioSessionConfiguration.music());

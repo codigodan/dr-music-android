@@ -10,6 +10,7 @@ import '../features/library/phone_music_screen.dart';
 import '../features/library/playlist_screen.dart';
 import '../features/now_playing/now_playing_screen.dart';
 import '../features/radio/radio_screen.dart';
+import '../features/radio/world_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/about_screen.dart';
 import '../features/settings/battery_guide_screen.dart';
@@ -42,7 +43,19 @@ final appRouter = GoRouter(
           ),
         ]),
         StatefulShellBranch(routes: [
-          GoRoute(path: '/radio', builder: (_, _) => const RadioScreen()),
+          GoRoute(
+            path: '/radio',
+            builder: (_, _) => const RadioScreen(),
+            routes: [
+              GoRoute(
+                path: 'mundo',
+                builder: (_, _) => const WorldScreen(),
+                routes: [
+                  GoRoute(path: ':code', builder: (_, s) => CountryStationsScreen(code: s.pathParameters['code']!)),
+                ],
+              ),
+            ],
+          ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(

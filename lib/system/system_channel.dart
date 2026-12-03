@@ -35,5 +35,9 @@ class SystemChannel {
       _ch.invokeMethod<String>('requestIgnoreBatteryOptimizations');
   static Future<String?> openAppBatterySettings() => _ch.invokeMethod<String>('openAppBatterySettings');
   static Future<String?> openAutostart() => _ch.invokeMethod<String>('openAutostart');
+  /// Nombres en español de los países (códigos ISO), según Android.
+  static Future<Map<String, String>> countryNames(List<String> codes) async =>
+      (await _ch.invokeMapMethod<String, String>('countryNames', {'codes': codes})) ?? const {};
+
   static Future<String?> openNotificationSettings() => _ch.invokeMethod<String>('openNotificationSettings');
 }

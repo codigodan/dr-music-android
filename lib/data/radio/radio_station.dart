@@ -1,4 +1,5 @@
 import '../models/track.dart';
+import 'world.dart';
 
 /// Emisora de Radio Browser (radio-browser.info).
 class RadioStation {
@@ -12,6 +13,7 @@ class RadioStation {
     this.tags = const [],
     this.codec,
     this.bitrate,
+    this.clicks = 0,
   });
 
   final String uuid;
@@ -23,6 +25,9 @@ class RadioStation {
   final List<String> tags;
   final String? codec;
   final int? bitrate;
+
+  /// Popularidad en Radio Browser (solo para ordenar; no se guarda).
+  final int clicks;
 
   /// Nombre corto: muchas emisoras traen frecuencias, siglas y ciudades en el nombre.
   String get shortName {
@@ -60,6 +65,7 @@ class RadioStation {
         tags: ((j['tags'] as String?) ?? '').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList(),
         codec: j['codec'] as String?,
         bitrate: (j['bitrate'] as num?)?.toInt(),
+        clicks: (j['clickcount'] as num?)?.toInt() ?? 0,
       );
 
   Map<String, Object?> toRow() => {
@@ -107,6 +113,8 @@ class RadioCountry {
   final String code;
   final String name;
   final int stations;
+
+  String get continent => continentOf(code);
 }
 
 /// Bandera a partir del código ISO ("CO" → 🇨🇴).
@@ -115,7 +123,8 @@ String flagOf(String code) => code.length != 2
     : String.fromCharCodes(code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 65));
 
 /// Nombre del país en español (Radio Browser los da en inglés).
-String countryName(String? code, String fallback) => _es[code?.toUpperCase()] ?? fallback;
+String countryName(String? code, String fallback) =>
+    _es[code?.toUpperCase()] ?? androidCountryNames[code?.toUpperCase()] ?? fallback;
 
 const _es = {
   'CO': 'Colombia', 'MX': 'México', 'AR': 'Argentina', 'CL': 'Chile', 'PE': 'Perú', 'EC': 'Ecuador',

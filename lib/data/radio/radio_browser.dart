@@ -62,9 +62,43 @@ class RadioBrowser {
   /// Las más escuchadas de un país.
   Future<List<RadioStation>> top(String countryCode) => _stations({'countrycode': countryCode});
 
-  /// Por género (etiqueta), opcionalmente en un país.
-  Future<List<RadioStation>> byTag(String tag, {String? countryCode}) =>
-      _stations({'tag': tag, 'countrycode': ?countryCode});
+  /// Por género, opcionalmente en un país. Varias etiquetas ("kpop", "k-pop")
+  /// se juntan y se ordenan por popularidad.
+  Future<List<RadioStation>> byTag(List<String> tags, {String? countryCode}) async {
+    final results = await Future.wait([
+      for (final t in tags) _stations({'tag': t, 'countrycode': ?countryCode}),
+    ]);
+    if (results.length == 1) return results.first;
+    final seen = <String>{};
+    final all = [
+      for (final list in results)
+        for (final s in list)
+          if (seen.add(s.uuid)) s,
+    ]..sort((a, b) => b.clicks.compareTo(a.clicks));
+    return all.take(80).toList();
+  }
+
+  /// Emisoras al azar de cualquier país, para "Sorpréndeme". Se prefieren las
+  /// que pasaron la última revisión de Radio Browser y tienen un formato común.
+  Future<List<RadioStation>> random({int count = 30}) async {
+    final data = await _get('/json/stations/search', {
+      'hidebroken': 'true',
+      'order': 'random',
+      'limit': '${count * 3}',
+    });
+    const codecs = {'MP3', 'AAC', 'AAC+', 'OGG'};
+    final seen = <String>{};
+    final good = [
+      for (final j in (data as List).cast<Map<String, dynamic>>())
+        if ((j['url_resolved'] ?? j['url'] ?? '').toString().isNotEmpty &&
+            j['lastcheckok'] == 1 &&
+            codecs.contains((j['codec'] as String?)?.toUpperCase()) &&
+            (j['countrycode'] as String? ?? '').length == 2 &&
+            seen.add(j['stationuuid'] as String))
+          RadioStation.fromApi(j),
+    ];
+    return good.take(count).toList();
+  }
 
   /// Por nombre o género a la vez (lo que escriba el usuario).
   Future<List<RadioStation>> search(String text, {String? countryCode}) async {

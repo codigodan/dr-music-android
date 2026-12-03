@@ -7,23 +7,61 @@ import '../../data/models/track.dart';
 import '../../data/radio/radio_station.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
+import 'world_screen.dart';
 
-/// Géneros rápidos: (texto en pantalla, etiqueta de Radio Browser).
-const _genres = [
-  ('Salsa', 'salsa'),
-  ('Vallenato', 'vallenato'),
-  ('Reguetón', 'reggaeton'),
-  ('Tropical', 'tropical'),
-  ('Pop', 'pop'),
-  ('Rock', 'rock'),
-  ('Noticias', 'news'),
-  ('Baladas', 'romantic'),
-  ('Cumbia', 'cumbia'),
-  ('Merengue', 'merengue'),
-  ('Electrónica', 'electronic'),
-  ('Cristiana', 'christian'),
-  ('Jazz', 'jazz'),
-  ('Clásica', 'classical'),
+/// Género rápido: texto en pantalla y etiquetas de Radio Browser.
+class _Genre {
+  const _Genre(this.label, this.tags, {this.world = false});
+  final String label;
+  final List<String> tags;
+
+  /// Los del mundo se buscan en todos los países (k-pop casi no hay en Colombia).
+  final bool world;
+}
+
+const _latinGenres = [
+  _Genre('Salsa', ['salsa']),
+  _Genre('Vallenato', ['vallenato']),
+  _Genre('Reguetón', ['reggaeton']),
+  _Genre('Tropical', ['tropical']),
+  _Genre('Pop', ['pop']),
+  _Genre('Baladas', ['romantic', 'baladas']),
+  _Genre('Cumbia', ['cumbia']),
+  _Genre('Merengue', ['merengue']),
+  _Genre('Bachata', ['bachata']),
+  _Genre('Popular', ['popular']),
+  _Genre('Champeta', ['champeta']),
+  _Genre('Rancheras', ['ranchera', 'regional mexicana']),
+  _Genre('Cristiana', ['christian', 'cristiana']),
+  _Genre('Noticias', ['news', 'noticias']),
+];
+
+const _worldGenres = [
+  _Genre('Jazz', ['jazz'], world: true),
+  _Genre('Clásica', ['classical'], world: true),
+  _Genre('Lo-fi', ['lofi', 'lo-fi'], world: true),
+  _Genre('K-pop', ['kpop', 'k-pop'], world: true),
+  _Genre('J-pop', ['jpop', 'j-pop', 'anime'], world: true),
+  _Genre('Reggae', ['reggae'], world: true),
+  _Genre('Rock', ['rock'], world: true),
+  _Genre('Rock clásico', ['classic rock'], world: true),
+  _Genre('Metal', ['metal'], world: true),
+  _Genre('Blues', ['blues'], world: true),
+  _Genre('Soul y R&B', ['soul', 'rnb'], world: true),
+  _Genre('Hip hop', ['hip hop', 'hiphop'], world: true),
+  _Genre('Electrónica', ['electronic'], world: true),
+  _Genre('House', ['house'], world: true),
+  _Genre('Chill', ['chillout', 'chill'], world: true),
+  _Genre('Ambient', ['ambient'], world: true),
+  _Genre('Country', ['country'], world: true),
+  _Genre('Bossa nova', ['bossa nova'], world: true),
+  _Genre('Tango', ['tango'], world: true),
+  _Genre('Flamenco', ['flamenco'], world: true),
+  _Genre('Años 80', ['80s'], world: true),
+  _Genre('Años 90', ['90s'], world: true),
+  _Genre('Afrobeats', ['afrobeats', 'afrobeat'], world: true),
+  _Genre('Bollywood', ['bollywood'], world: true),
+  _Genre('Noticias del mundo', ['news'], world: true),
 ];
 
 /// Radio en vivo (Radio Browser): país, búsqueda, géneros, favoritas y recientes.
@@ -37,7 +75,7 @@ class RadioScreen extends ConsumerStatefulWidget {
 class _RadioScreenState extends ConsumerState<RadioScreen> {
   final _controller = TextEditingController();
   String? _query; // texto buscado
-  (String, String)? _genre; // género elegido
+  _Genre? _genre; // género elegido
   bool _worldwide = false;
   Future<List<RadioStation>>? _results;
 
@@ -52,7 +90,7 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
     final country = _worldwide ? null : ref.read(radioCountryProvider);
     setState(() {
       if (_genre != null) {
-        _results = api.byTag(_genre!.$2, countryCode: country);
+        _results = api.byTag(_genre!.tags, countryCode: country);
       } else if (_query != null) {
         _results = api.search(_query!, countryCode: country);
       } else {
@@ -68,8 +106,9 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
     _run();
   }
 
-  void _pickGenre((String, String) g) {
+  void _pickGenre(_Genre g) {
     _genre = _genre == g ? null : g;
+    if (_genre != null) _worldwide = g.world;
     _query = null;
     _controller.clear();
     _run();
@@ -122,26 +161,21 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  for (final g in _genres)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: FilterChip(
-                        label: Text(g.$1),
-                        selected: _genre == g,
-                        onSelected: (_) => _pickGenre(g),
-                      ),
-                    ),
-                ],
+          SliverToBoxAdapter(child: _genreRow(_latinGenres)),
+          SliverToBoxAdapter(child: _genreRow(_worldGenres, icon: LucideIcons.globe)),
+          if (!searching)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(child: ExploreButton()),
+                    SizedBox(width: 10),
+                    Expanded(child: SurpriseButton()),
+                  ],
+                ),
               ),
             ),
-          ),
           if (searching) ...[
             SliverToBoxAdapter(
               child: Padding(
@@ -150,7 +184,7 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        _genre != null ? _genre!.$1 : '"$_query"',
+                        _genre != null ? _genre!.label : '"$_query"',
                         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -178,6 +212,28 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
       ),
     );
   }
+}
+
+extension on _RadioScreenState {
+  Widget _genreRow(List<_Genre> genres, {IconData? icon}) => SizedBox(
+        height: 44,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          children: [
+            for (final g in genres)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: FilterChip(
+                  avatar: icon == null || _genre == g ? null : Icon(icon, size: 14),
+                  label: Text(g.label),
+                  selected: _genre == g,
+                  onSelected: (_) => _pickGenre(g),
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 class _Header extends StatelessWidget {
