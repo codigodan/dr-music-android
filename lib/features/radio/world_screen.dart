@@ -64,7 +64,7 @@ class _SurpriseButtonState extends ConsumerState<SurpriseButton> {
     return _BigButton(
       icon: icon,
       title: 'Sorpréndeme',
-      subtitle: 'Una emisora al azar',
+      subtitle: 'Emisora al azar',
       onTap: _go,
     );
   }
@@ -78,7 +78,7 @@ class ExploreButton extends StatelessWidget {
   Widget build(BuildContext context) => _BigButton(
         icon: const Icon(LucideIcons.globe, size: 18),
         title: 'Explorar el mundo',
-        subtitle: 'Radios de cada país',
+        subtitle: 'Radios por país',
         onTap: () => context.push('/radio/mundo'),
       );
 }
@@ -111,10 +111,11 @@ class _BigButton extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                       Text(subtitle,
@@ -319,7 +320,7 @@ class CountryStationsScreen extends ConsumerWidget {
                         child: Text('Las más escuchadas de $name (${list.length})',
                             style: const TextStyle(color: AppColors.textDim)),
                       )
-                    : StationTile(stations: list, index: i - 1),
+                    : StationTile(stations: list, index: i - 1, showCountry: false),
               ),
       ),
     );

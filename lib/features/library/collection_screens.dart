@@ -9,6 +9,7 @@ import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/playlist_picker.dart';
 import '../../widgets/track_tile.dart';
+import '../../widgets/radio_actions.dart';
 import 'collection_widgets.dart';
 
 /// Pantalla de una colección de canciones (me gusta, artista, álbum, género, mix).
@@ -109,6 +110,18 @@ class ArtistScreen extends ConsumerWidget {
       kind: 'Artista',
       icon: LucideIcons.mic,
       tracks: ref.read(libraryProvider).songsByArtist(name),
+      actions: [
+        IconButton(
+          tooltip: 'Iniciar radio',
+          icon: const Icon(LucideIcons.radio),
+          onPressed: () => startArtistRadio(context, ref, name),
+        ),
+        IconButton(
+          tooltip: 'Más opciones',
+          icon: const Icon(LucideIcons.ellipsisVertical),
+          onPressed: () => showArtistMenu(context, ref, name),
+        ),
+      ],
     );
   }
 }

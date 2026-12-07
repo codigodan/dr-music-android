@@ -13,7 +13,9 @@ import '../features/lyrics/lyrics_screen.dart';
 import '../features/now_playing/now_playing_screen.dart';
 import '../features/radio/radio_screen.dart';
 import '../features/radio/world_screen.dart';
+import '../data/youtube/browse_models.dart';
 import '../features/search/search_screen.dart';
+import '../features/search/youtube_screens.dart';
 import '../features/settings/about_screen.dart';
 import '../features/settings/battery_guide_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -42,6 +44,37 @@ final appRouter = GoRouter(
           GoRoute(
             path: '/buscar',
             builder: (_, state) => SearchScreen(query: state.uri.queryParameters['q']),
+            routes: [
+              GoRoute(
+                path: 'artista/:id',
+                builder: (_, s) {
+                  final q = s.uri.queryParameters;
+                  return YtArtistScreen(
+                    artist: YtArtist(
+                      id: s.pathParameters['id']!,
+                      name: q['nombre'] ?? 'Artista',
+                      thumbnail: q['foto'],
+                      followers: int.tryParse(q['seg'] ?? ''),
+                    ),
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'lista/:id',
+                builder: (_, s) {
+                  final q = s.uri.queryParameters;
+                  return YtPlaylistScreen(
+                    playlist: YtPlaylist(
+                      id: s.pathParameters['id']!,
+                      title: q['titulo'] ?? 'Lista',
+                      owner: q['autor'],
+                      thumbnail: q['foto'],
+                      isAlbum: q['album'] == '1',
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
         ]),
         StatefulShellBranch(routes: [

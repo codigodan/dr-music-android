@@ -37,6 +37,16 @@ class SettingsScreen extends ConsumerWidget {
             ),
             onTap: () => context.push('/ajustes/bateria'),
           ),
+          const _Header('Reproducción'),
+          SwitchListTile(
+            secondary: const Icon(LucideIcons.infinity),
+            title: const Text('Reproducción automática'),
+            subtitle: const Text(
+                'Cuando se acaba la cola, sigue con canciones parecidas a la última (como en YouTube). '
+                'No repite lo que escuchaste en los últimos 7 días.'),
+            value: settings.autoplay,
+            onChanged: ref.read(appSettingsProvider.notifier).setAutoplay,
+          ),
           const _Header('Rendimiento'),
           SwitchListTile(
             secondary: const Icon(LucideIcons.zap),

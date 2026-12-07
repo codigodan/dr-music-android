@@ -39,10 +39,40 @@ String continentOf(String code) => _continentOf[code.toUpperCase()] ?? 'Otros';
 /// Nombres en español que da Android para todos los países conocidos.
 final Map<String, String> androidCountryNames = {};
 
+/// Nombres de países en minúsculas y sin tildes (español e inglés): para quitar
+/// de las etiquetas de las emisoras los que son lugares y no géneros.
+final Set<String> placeWords = {
+  // Continentes y regiones, como los escriben en Radio Browser.
+  'america', 'americas', 'south america', 'north america', 'central america', 'latin america',
+  'latinoamerica', 'sudamerica', 'suramerica', 'norteamerica', 'centroamerica', 'europe', 'europa',
+  'africa', 'asia', 'oceania', 'middle east', 'world', 'international', 'internacional', 'worldwide',
+  'usa', 'uk', 'u.s.a.', 'united states of america',
+};
+
+/// Minúsculas, sin tildes y con guiones como espacios ("South-America" → "south america").
+String placeKey(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[_-]'), ' ')
+    .replaceAll(RegExp('[áàä]'), 'a')
+    .replaceAll(RegExp('[éèë]'), 'e')
+    .replaceAll(RegExp('[íìï]'), 'i')
+    .replaceAll(RegExp('[óòö]'), 'o')
+    .replaceAll(RegExp('[úùü]'), 'u')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
 /// Se llama una vez al arrancar: así toda la app muestra los países en español.
 Future<void> loadCountryNames() async {
+  final codes = _continentOf.keys.toList();
+  for (final c in codes) {
+    placeWords.add(c.toLowerCase());
+  }
   try {
-    androidCountryNames.addAll(await SystemChannel.countryNames(_continentOf.keys.toList()));
+    androidCountryNames.addAll(await SystemChannel.countryNames(codes));
+    final en = await SystemChannel.countryNames(codes, lang: 'en');
+    placeWords
+      ..addAll(androidCountryNames.values.map(placeKey))
+      ..addAll(en.values.map(placeKey));
   } catch (e) {
     debugPrint('DRRADIO nombres de países: $e');
   }

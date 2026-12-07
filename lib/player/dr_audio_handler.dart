@@ -12,6 +12,7 @@ import '../data/models/track.dart';
 import '../data/radio/radio_browser.dart';
 import '../data/radio/radio_repository.dart';
 import '../data/radio/radio_station.dart';
+import '../data/recommendations/recommender.dart';
 import '../data/youtube/youtube_repository.dart';
 
 /// Canción que se está preparando (resolviendo su enlace con yt-dlp).
@@ -70,6 +71,28 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   // de Dart). Medido en el Redmi: sin proxy, ~1 de cada 4 arranques se quedaba
   // ~8 s esperando una conexión reutilizada ya cerrada; con proxy, 10 de 10 en < 2,1 s.
   final _player = AudioPlayer(useProxyForRequestHeaders: true);
+
+  // Reproducción automática y radio de canciones: al acercarse el final de la cola
+  // se añaden canciones parecidas (Mix de YouTube) sin repetir lo escuchado hace poco.
+  Recommender? recommender;
+
+  /// Interruptor de Ajustes (encendido por defecto).
+  bool Function() autoplayEnabled = () => true;
+
+  /// "Iniciar radio": la cola se sigue llenando sola, aunque la reproducción automática esté apagada.
+  bool _songRadio = false;
+
+  /// Nombre de la radio en curso ("Radio de Pink Floyd"), para la pantalla Reproduciendo.
+  String? radioName;
+  Future<void>? _extending;
+  int _extendFails = 0;
+
+  /// Desde qué posición de la cola las canciones las puso la reproducción automática (-1: ninguna).
+  int _autoFrom = -1;
+  int _queueToken = 0;
+
+  /// Índice de la primera canción añadida sola (para mostrar "Reproducción automática" en la cola).
+  int get autoFrom => _autoFrom;
 
   List<Track> _tracks = []; // orden de reproducción actual
   List<Track> _original = []; // orden antes de mezclar
@@ -199,8 +222,14 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   // ---------------------------------------------------------------- cola
 
   /// Reproduce [list] empezando en [start] (la lista pasa a ser la cola).
-  Future<void> playTracks(List<Track> list, int start) async {
+  Future<void> playTracks(List<Track> list, int start, {String? radio}) async {
     if (list.isEmpty) return;
+    _queueToken++;
+    _songRadio = radio != null;
+    radioName = radio;
+    _autoFrom = -1;
+    _extending = null;
+    _extendFails = 0;
     list = _library.enrichAll(list);
     _original = List.of(list);
     final first = list[start];
@@ -214,7 +243,52 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     _publishQueue();
     // Las precargas de la lista anterior ya no sirven.
     _repo.retainPrefetches({for (var k = 0; k <= 2 && _index + k < _tracks.length; k++) _tracks[_index + k].id});
+    // La radio empieza a buscar parecidas mientras se prepara la primera.
+    if (_songRadio) _maybeExtend();
     await _playIndex(_index);
+  }
+
+  /// "Iniciar radio": suena [seed] y la cola se llena con canciones parecidas.
+  Future<void> startRadio(Track seed, {required String name}) => playTracks([seed], 0, radio: name);
+
+  /// Añade canciones parecidas cuando quedan pocas en la cola. Con la reproducción
+  /// automática, al llegar a la última; en una radio, cuando quedan menos de 5.
+  void _maybeExtend() {
+    final rec = recommender;
+    if (_extending != null || rec == null || isRadio || _index < 0 || _tracks.isEmpty) return;
+    if (playbackState.value.repeatMode != AudioServiceRepeatMode.none) return;
+    if (!_songRadio && !autoplayEnabled()) return;
+    if (_extendFails >= 3) return; // sin internet o sin resultados: no insistir
+    final remaining = _tracks.length - 1 - _index;
+    if (remaining >= (_songRadio ? 5 : 1)) return;
+    final token = _queueToken;
+    // En la radio se sigue desde la última de la cola: así va variando, como en YouTube.
+    final seed = _songRadio ? _tracks.last : _tracks[_index];
+    final f = () async {
+      try {
+        final more = await rec.similarTo(seed, exclude: _tracks, max: _songRadio ? 20 : 15);
+        if (token != _queueToken) return;
+        if (more.isEmpty) {
+          _extendFails++;
+          return;
+        }
+        _extendFails = 0;
+        if (_autoFrom < 0 && !_songRadio) _autoFrom = _tracks.length;
+        final enriched = _library.enrichAll(more);
+        _tracks.addAll(enriched);
+        _original.addAll(enriched);
+        _publishQueue();
+        _broadcast();
+        _prefetchUpcoming();
+      } catch (e) {
+        _extendFails++;
+        debugPrint('DRRECO no se pudieron añadir parecidas: $e');
+      }
+    }();
+    _extending = f;
+    unawaited(f.whenComplete(() {
+      if (identical(_extending, f)) _extending = null;
+    }));
   }
 
   /// "Reproducir después": justo después de la actual.
@@ -225,6 +299,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     _tracks.insert(_index + 1, t);
+    if (_autoFrom > _index) _autoFrom++;
     _original.add(t);
     _publishQueue();
     _prefetchUpcoming();
@@ -237,7 +312,12 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       unawaited(playTracks([t], 0));
       return;
     }
-    _tracks.add(t);
+    // Lo que pide el usuario va antes de lo que añadió la reproducción automática.
+    if (_autoFrom > _index && _autoFrom < _tracks.length) {
+      _tracks.insert(_autoFrom++, t);
+    } else {
+      _tracks.add(t);
+    }
     _original.add(t);
     _publishQueue();
     _prefetchUpcoming();
@@ -249,6 +329,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     final t = _tracks.removeAt(index);
     _original.remove(t);
     if (index < _index) _index--;
+    if (index < _autoFrom) _autoFrom--;
     _publishQueue();
     _broadcast();
   }
@@ -313,6 +394,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
     playbackState.add(playbackState.value.copyWith(repeatMode: repeatMode));
     _prefetchUpcoming();
+    _maybeExtend();
   }
 
   // ---------------------------------------------------------------- reproducción
@@ -407,6 +489,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     }
     _broadcast();
     _prefetchUpcoming();
+    _maybeExtend();
   }
 
   /// Guarda en el historial la canción que estaba sonando.
@@ -597,6 +680,29 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     final next = _nextIndex();
     if (next != null) {
       unawaited(_playIndex(next));
+      return;
+    }
+    // Se acabó la cola: si se están buscando parecidas, se espera mostrando "Preparando audio…".
+    _maybeExtend();
+    final extending = _extending;
+    final cur = current;
+    if (extending != null && cur != null) {
+      _endSession('ended');
+      final token = _queueToken, index = _index;
+      preparing.add(Preparing(cur, DateTime.now()));
+      _broadcast();
+      unawaited(extending.then((_) {
+        if (token != _queueToken || _index != index || preparing.value?.track.id != cur.id) return;
+        final n = _nextIndex();
+        if (n != null) {
+          unawaited(_playIndex(n));
+        } else {
+          preparing.add(null);
+          _wantPlay = false;
+          _broadcast();
+          unawaited(_player.pause().then((_) => _player.seek(Duration.zero)));
+        }
+      }));
     } else {
       _wantPlay = false;
       _endSession('ended');

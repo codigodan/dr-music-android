@@ -10,6 +10,7 @@ class RadioStation {
     this.favicon,
     this.country,
     this.countryCode,
+    this.state,
     this.tags = const [],
     this.codec,
     this.bitrate,
@@ -22,6 +23,9 @@ class RadioStation {
   final String? favicon;
   final String? country;
   final String? countryCode;
+
+  /// Región o ciudad (solo al venir de internet): sirve para limpiar las etiquetas.
+  final String? state;
   final List<String> tags;
   final String? codec;
   final int? bitrate;
@@ -43,10 +47,44 @@ class RadioStation {
     return n.trim();
   }
 
-  /// "Salsa, Vallenato · AAC+ 64 kbps"
-  String get details {
+  /// "🇨🇴 Colombia" (país en español con bandera), o null si no se sabe.
+  String? get place {
+    final code = countryCode?.toUpperCase();
+    if (code == null || code.length != 2) return country == null ? null : countryName(null, country!);
+    return '${flagOf(code)} ${countryName(code, country ?? code)}';
+  }
+
+  /// Géneros: las etiquetas sin lugares (Radio Browser mezcla países, códigos,
+  /// continentes y ciudades con los géneros: "chile, cl, south-america").
+  List<String> get genres {
+    final own = {
+      if (country != null) placeKey(country!),
+      if (countryCode != null) placeKey(countryName(countryCode, countryCode!)),
+      if (state != null && state!.trim().isNotEmpty) placeKey(state!),
+    };
+    final seen = <String>{};
+    return [
+      for (final t in tags)
+        if (_isGenre(placeKey(t), own) && seen.add(placeKey(t))) t,
+    ];
+  }
+
+  static bool _isGenre(String k, Set<String> own) {
+    if (k.length < 2 || placeWords.contains(k)) return false;
+    // Códigos sueltos ("cl", "co") y la propia ciudad o región ("bogota", "bogota d.c.").
+    if (RegExp(r'^[a-z]{2}$').hasMatch(k)) return false;
+    for (final o in own) {
+      if (o.isNotEmpty && (k == o || o.startsWith('$k ') || k.startsWith('$o '))) return false;
+    }
+    return true;
+  }
+
+  /// "Salsa, Vallenato · AAC+ 64 kbps"; con [withPlace], primero "🇨🇴 Colombia".
+  String details({bool withPlace = false}) {
+    final g = genres;
     final parts = <String>[
-      if (tags.isNotEmpty) tags.take(3).map(_cap).join(', '),
+      if (withPlace && place != null) place!,
+      if (g.isNotEmpty) g.take(3).map(_cap).join(', '),
       if (codec != null && codec!.isNotEmpty && codec != 'UNKNOWN')
         [codec!, if (bitrate != null && bitrate! > 0) '$bitrate kbps'].join(' '),
     ];
@@ -62,6 +100,7 @@ class RadioStation {
         favicon: (j['favicon'] as String?)?.isEmpty ?? true ? null : j['favicon'] as String,
         country: (j['country'] as String?)?.isEmpty ?? true ? null : j['country'] as String,
         countryCode: (j['countrycode'] as String?)?.isEmpty ?? true ? null : j['countrycode'] as String,
+        state: (j['state'] as String?)?.isEmpty ?? true ? null : j['state'] as String,
         tags: ((j['tags'] as String?) ?? '').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList(),
         codec: j['codec'] as String?,
         bitrate: (j['bitrate'] as num?)?.toInt(),

@@ -48,7 +48,11 @@ class NowPlayingScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
                 children: [
-                  _TopBar(radio: radio, onQueue: () => showQueueSheet(context)),
+                  _TopBar(
+                    radio: radio,
+                    radioName: ref.read(audioHandlerProvider).radioName,
+                    onQueue: () => showQueueSheet(context),
+                  ),
                   // La carátula ocupa lo que quede, sin desbordar en pantallas bajas.
                   Expanded(
                     child: LayoutBuilder(
@@ -98,8 +102,11 @@ class NowPlayingScreen extends ConsumerWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.radio, required this.onQueue});
+  const _TopBar({required this.radio, required this.onQueue, this.radioName});
   final bool radio;
+
+  /// "Radio de Pink Floyd" (si se inició una radio de canciones).
+  final String? radioName;
   final VoidCallback onQueue;
 
   @override
@@ -113,7 +120,9 @@ class _TopBar extends StatelessWidget {
         ),
         Expanded(
           child: Text(
-            radio ? 'RADIO EN VIVO' : 'REPRODUCIENDO',
+            radio ? 'RADIO EN VIVO' : (radioName?.toUpperCase() ?? 'REPRODUCIENDO'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 12,
@@ -449,7 +458,7 @@ class _StationInfo extends ConsumerWidget {
       height: 56,
       child: Center(
         child: Text(
-          [s.name, if (s.details.isNotEmpty) s.details].join('\n'),
+          [s.name, if (s.details(withPlace: true).isNotEmpty) s.details(withPlace: true)].join('\n'),
           maxLines: 3,
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,

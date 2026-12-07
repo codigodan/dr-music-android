@@ -7,6 +7,11 @@ import '../../core/title_parser.dart';
 import '../models/track.dart';
 import 'app_database.dart';
 
+/// "Pink Floyd|wish you were here": la misma canción aunque sea otro video
+/// (sin lo que va entre paréntesis: "(2011 Remaster)", "[Live]"…).
+String songKey(String artist, String title) => '${normalizeName(splitArtists(artist).firstOrNull ?? artist)}|'
+    '${normalizeName(title.replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), ' '))}';
+
 /// Lista de reproducción con su resumen.
 class Playlist {
   const Playlist({required this.id, required this.name, required this.count, required this.coverIds});
@@ -480,6 +485,29 @@ class LibraryRepository {
         'GROUP BY song_id ORDER BY t DESC LIMIT ?',
         [limit]);
     return [for (final r in rows) ?byId(r['song_id'] as String)];
+  }
+
+  /// Escuchadas desde [since] (aunque fuera poco): las recomendaciones no las repiten.
+  /// Devuelve ids y "artista|título" normalizados (la misma canción en otro video).
+  Future<({Set<String> ids, Set<String> keys})> heardSince(DateTime since) async {
+    final rows = await _db.rawQuery(
+        'SELECT DISTINCT song_id, title, artist FROM plays WHERE started_at >= ?', [since.millisecondsSinceEpoch]);
+    return (
+      ids: {for (final r in rows) ?(r['song_id'] as String?)},
+      keys: {for (final r in rows) songKey(r['artist'] as String, r['title'] as String)},
+    );
+  }
+
+  /// Escuchas que cuentan (>= 30 s) por canción desde [since], de más a menos.
+  Future<List<({Track track, int plays})>> playCounts(DateTime since) async {
+    final rows = await _db.rawQuery(
+        'SELECT song_id, COUNT(*) AS n FROM plays WHERE counted = 1 AND song_id IS NOT NULL AND started_at >= ? '
+        'GROUP BY song_id ORDER BY n DESC',
+        [since.millisecondsSinceEpoch]);
+    return [
+      for (final r in rows)
+        if (byId(r['song_id'] as String) case final t?) (track: t, plays: r['n'] as int),
+    ];
   }
 
   /// Solo para pruebas: deja la biblioteca vacía (los archivos se borran aparte).

@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
 import '../core/format.dart';
+import '../core/title_parser.dart';
 import '../data/downloads/download_manager.dart';
 import '../data/models/track.dart';
 import '../features/search/search_screen.dart';
 import '../player/player_providers.dart';
 import 'artwork.dart';
 import 'playlist_picker.dart';
+import 'radio_actions.dart';
 
 /// Fila de canción: carátula, título, artista · duración, estado y menú.
 class TrackTile extends ConsumerWidget {
@@ -271,6 +273,16 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                   snack('Añadida al final de la cola');
                 },
               ),
+              if (!t.isRadio)
+                ListTile(
+                  leading: const Icon(LucideIcons.radio),
+                  title: const Text('Iniciar radio'),
+                  subtitle: const Text('Esta canción y otras parecidas, sin fin'),
+                  onTap: () {
+                    close();
+                    startTrackRadio(context, ref, t);
+                  },
+                ),
               ListTile(
                 leading: const Icon(LucideIcons.tag),
                 title: const Text('Género'),
@@ -280,7 +292,7 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                   showGenrePicker(context, ref, t);
                 },
               ),
-              if (t.artist != 'Artista desconocido')
+              if (t.artist != 'Artista desconocido') ...[
                 ListTile(
                   leading: const Icon(LucideIcons.mic),
                   title: Text('Buscar más de ${t.artist}'),
@@ -289,6 +301,15 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                     goSearch(context, t.artist);
                   },
                 ),
+                ListTile(
+                  leading: const Icon(LucideIcons.radioTower),
+                  title: Text('Radio de ${splitArtists(t.artist).firstOrNull ?? t.artist}'),
+                  onTap: () {
+                    close();
+                    startArtistRadio(context, ref, splitArtists(t.artist).firstOrNull ?? t.artist);
+                  },
+                ),
+              ],
               const SizedBox(height: 8),
             ],
           ),

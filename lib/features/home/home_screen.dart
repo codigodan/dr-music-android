@@ -59,6 +59,7 @@ class HomeScreen extends ConsumerWidget {
           ),
           if (bg != null && bg.device.isXiaomi && !bg.allOk)
             SliverToBoxAdapter(child: _BatteryCard(onTap: () => context.push('/ajustes/bateria'))),
+          if (played.isNotEmpty) const SliverToBoxAdapter(child: _ForYouSection()),
           if (played.isNotEmpty) ...[
             const SliverToBoxAdapter(child: _SectionTitle('Escuchadas hace poco')),
             SliverToBoxAdapter(child: _RecentRow(tracks: played)),
@@ -208,6 +209,99 @@ class _BatteryCard extends StatelessWidget {
     );
   }
 }
+
+/// "Para ti": parecidas a lo que más escuchas, sin lo escuchado en los últimos 7 días.
+class _ForYouSection extends ConsumerStatefulWidget {
+  const _ForYouSection();
+
+  @override
+  ConsumerState<_ForYouSection> createState() => _ForYouSectionState();
+}
+
+class _ForYouSectionState extends ConsumerState<_ForYouSection> {
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(recommenderProvider).forYou(force: true);
+      ref.invalidate(forYouProvider);
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('No se pudieron buscar recomendaciones. Revisa tu conexión.')));
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(forYouProvider);
+    final data = async.value;
+    final loading = _refreshing || (async.isLoading && data == null);
+    if (!loading && (data == null || data.tracks.isEmpty)) return const SizedBox.shrink();
+    final based = data?.basedOn ?? const <String>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 8, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Para ti', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                    if (data != null)
+                      Text(based.isEmpty ? 'Según lo que más escuchas' : 'Porque escuchas ${_joinEs(based)}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: AppColors.textDim, fontSize: 13)),
+                  ],
+                ),
+              ),
+              if (data != null && data.tracks.isNotEmpty)
+                IconButton(
+                  tooltip: 'Reproducir todo',
+                  icon: const Icon(LucideIcons.play, color: AppColors.accent),
+                  onPressed: () => playCollection(ref, data.tracks),
+                ),
+              IconButton(
+                tooltip: 'Otras recomendaciones',
+                onPressed: _refreshing ? null : _refresh,
+                icon: _refreshing
+                    ? const SizedBox.square(
+                        dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent))
+                    : const Icon(LucideIcons.refreshCw, size: 20),
+              ),
+            ],
+          ),
+        ),
+        if (data == null || data.tracks.isEmpty)
+          const SizedBox(
+            height: 120,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent)),
+                  SizedBox(width: 12),
+                  Text('Buscando canciones para ti…', style: TextStyle(color: AppColors.textDim)),
+                ],
+              ),
+            ),
+          )
+        else
+          _RecentRow(tracks: data.tracks),
+      ],
+    );
+  }
+}
+
+/// "A, B y C"
+String _joinEs(List<String> l) =>
+    l.length <= 1 ? l.join() : '${l.sublist(0, l.length - 1).join(', ')} y ${l.last}';
 
 class _RecentRow extends ConsumerWidget {
   const _RecentRow({required this.tracks});

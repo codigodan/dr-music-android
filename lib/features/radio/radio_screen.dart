@@ -167,12 +167,16 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
-                child: Row(
-                  children: [
-                    Expanded(child: ExploreButton()),
-                    SizedBox(width: 10),
-                    Expanded(child: SurpriseButton()),
-                  ],
+                // Misma altura aunque un título ocupe dos líneas (letra grande).
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: ExploreButton()),
+                      SizedBox(width: 10),
+                      Expanded(child: SurpriseButton()),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -388,9 +392,12 @@ class _ErrorBox extends StatelessWidget {
 
 /// Fila de una emisora: logo, nombre, géneros/calidad y corazón.
 class StationTile extends ConsumerWidget {
-  const StationTile({super.key, required this.stations, required this.index});
+  const StationTile({super.key, required this.stations, required this.index, this.showCountry});
   final List<RadioStation> stations;
   final int index;
+
+  /// Mostrar "🇨🇴 Colombia" en la línea de detalle; null = solo si no es el país elegido.
+  final bool? showCountry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -398,6 +405,10 @@ class StationTile extends ConsumerWidget {
     ref.watch(radioRevisionProvider);
     final fav = ref.read(radioRepositoryProvider).isFavorite(s.uuid);
     final playing = ref.watch(mediaItemProvider.select((m) => m.value?.id == '${Track.radioPrefix}${s.uuid}'));
+    // El país solo si no es el elegido (en "Populares en Colombia" sobraría).
+    final withPlace =
+        showCountry ?? s.countryCode?.toUpperCase() != ref.watch(radioCountryProvider).toUpperCase();
+    final details = s.details(withPlace: withPlace);
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
       leading: Artwork(track: s.toTrack(), size: 52),
@@ -408,7 +419,7 @@ class StationTile extends ConsumerWidget {
         style: TextStyle(fontWeight: FontWeight.w600, color: playing ? AppColors.accent : null),
       ),
       subtitle: Text(
-        [if (playing) 'Sonando', if (s.details.isNotEmpty) s.details].join(' · '),
+        [if (playing) 'Sonando', if (details.isNotEmpty) details].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: AppColors.textDim, fontSize: 13),

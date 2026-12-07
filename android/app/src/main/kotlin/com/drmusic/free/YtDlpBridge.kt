@@ -112,6 +112,17 @@ class YtDlpBridge(private val context: Context, messenger: BinaryMessenger) :
                         req.addOption("--dump-single-json")
                         YoutubeDL.getInstance().execute(req).out
                     }
+                    "listing" -> {
+                        // Lista plana (sin resolver cada video): búsquedas de YouTube y YouTube Music,
+                        // Mix de una canción, álbumes, listas y canales. "items" = rango de yt-dlp (-I).
+                        ensureInit()
+                        val url = call.argument<String>("url")!!
+                        val req = YoutubeDLRequest(url).common(call)
+                        req.addOption("--flat-playlist")
+                        req.addOption("--dump-single-json")
+                        call.argument<String>("items")?.let { req.addOption("-I", it) }
+                        YoutubeDL.getInstance().execute(req, call.argument<String>("processId")).out
+                    }
                     "resolve" -> {
                         ensureInit()
                         val id = call.argument<String>("id")!!

@@ -182,6 +182,23 @@ class YtDlp {
     ];
   }
 
+  /// Lista plana de yt-dlp (búsquedas, Mix, álbumes, listas, canales) sin resolver cada
+  /// video. [items] es el rango de yt-dlp ("21:40"): así se pide solo una página.
+  Future<Map<String, dynamic>> listing(String url, {String? items}) async {
+    final out = await _call<String>('listing', {'url': url, 'items': ?items});
+    return jsonDecode(out!) as Map<String, dynamic>;
+  }
+
+  /// Entradas de [listing].
+  static List<Map<String, dynamic>> entriesOf(Map<String, dynamic> j) =>
+      (j['entries'] as List? ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+
+  /// Solo los videos de una lista (fuera canales y listas que a veces aparecen).
+  static List<Track> videosOf(Map<String, dynamic> j) => refineArtists([
+        for (final e in entriesOf(j))
+          if ((e['id'] as String?)?.length == 11 && e['title'] != null) Track.fromYtDlp(e),
+      ]);
+
   Future<ResolvedStream> resolve(String id) async {
     final out = await _call<String>('resolve', {'id': id});
     return ResolvedStream.fromYtDlp(jsonDecode(out!) as Map<String, dynamic>);

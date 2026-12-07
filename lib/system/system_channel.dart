@@ -35,9 +35,9 @@ class SystemChannel {
       _ch.invokeMethod<String>('requestIgnoreBatteryOptimizations');
   static Future<String?> openAppBatterySettings() => _ch.invokeMethod<String>('openAppBatterySettings');
   static Future<String?> openAutostart() => _ch.invokeMethod<String>('openAutostart');
-  /// Nombres en español de los países (códigos ISO), según Android.
-  static Future<Map<String, String>> countryNames(List<String> codes) async =>
-      (await _ch.invokeMapMethod<String, String>('countryNames', {'codes': codes})) ?? const {};
+  /// Nombres de los países (códigos ISO) en el idioma [lang], según Android.
+  static Future<Map<String, String>> countryNames(List<String> codes, {String lang = 'es'}) async =>
+      (await _ch.invokeMapMethod<String, String>('countryNames', {'codes': codes, 'lang': lang})) ?? const {};
 
   /// Mantiene la pantalla encendida mientras se ve el karaoke.
   static Future<void> keepScreenOn(bool on) => _ch.invokeMethod<void>('keepScreenOn', {'on': on});

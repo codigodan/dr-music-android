@@ -12,6 +12,7 @@ import '../data/models/track.dart';
 import '../data/radio/radio_browser.dart';
 import '../data/radio/radio_repository.dart';
 import '../data/radio/radio_station.dart';
+import '../data/recommendations/recommender.dart';
 
 import '../data/youtube/youtube_repository.dart';
 import '../core/app_settings.dart';
@@ -112,6 +113,23 @@ final radioTopProvider = FutureProvider.family<List<RadioStation>, String>(
 
 final radioCountriesProvider =
     FutureProvider<List<RadioCountry>>((ref) => ref.watch(radioBrowserProvider).countries());
+
+// ------------------------------------------------------------------ recomendaciones
+
+final recommenderProvider = Provider<Recommender>((ref) => throw UnimplementedError());
+
+/// "Para ti" de Inicio: lo guardado del día al instante y, si es de otro día, se arma de nuevo.
+final forYouProvider = StreamProvider<ForYou?>((ref) async* {
+  final rec = ref.watch(recommenderProvider);
+  final cached = rec.cachedForYou();
+  if (cached != null) yield cached;
+  try {
+    yield await rec.forYou();
+  } catch (_) {
+    // Sin internet: se queda lo guardado.
+    if (cached == null) yield null;
+  }
+});
 
 // ------------------------------------------------------------------ letras (F4)
 

@@ -13,6 +13,7 @@ class AppSettings {
     required this.batteryPromptShown,
     required this.recentSearches,
     required this.lyricsEnabled,
+    required this.autoplay,
   });
 
   /// Precargar el primer resultado de cada búsqueda.
@@ -27,6 +28,9 @@ class AppSettings {
   /// Buscar letras en LRCLIB (las ya guardadas se ven aunque esté apagado).
   final bool lyricsEnabled;
 
+  /// Al acabarse la cola, seguir con canciones parecidas a la última.
+  final bool autoplay;
+
   AppSettings copyWith({
     bool? prefetchSearch,
     bool? legalAccepted,
@@ -34,6 +38,7 @@ class AppSettings {
     bool? batteryPromptShown,
     List<String>? recentSearches,
     bool? lyricsEnabled,
+    bool? autoplay,
   }) =>
       AppSettings(
         prefetchSearch: prefetchSearch ?? this.prefetchSearch,
@@ -42,6 +47,7 @@ class AppSettings {
         batteryPromptShown: batteryPromptShown ?? this.batteryPromptShown,
         recentSearches: recentSearches ?? this.recentSearches,
         lyricsEnabled: lyricsEnabled ?? this.lyricsEnabled,
+        autoplay: autoplay ?? this.autoplay,
       );
 }
 
@@ -52,6 +58,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   static const _kBatteryPrompt = 'settings.batteryPromptShown';
   static const _kRecent = 'search.recent';
   static const _kLyrics = 'settings.lyricsEnabled';
+  static const kAutoplay = 'settings.autoplay';
 
   @override
   AppSettings build() {
@@ -63,6 +70,7 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       batteryPromptShown: p.getBool(_kBatteryPrompt) ?? false,
       recentSearches: p.getStringList(_kRecent) ?? const [],
       lyricsEnabled: p.getBool(_kLyrics) ?? true,
+      autoplay: p.getBool(kAutoplay) ?? true,
     );
   }
 
@@ -74,6 +82,11 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   void setLyricsEnabled(bool v) {
     ref.read(prefsProvider).setBool(_kLyrics, v);
     state = state.copyWith(lyricsEnabled: v);
+  }
+
+  void setAutoplay(bool v) {
+    ref.read(prefsProvider).setBool(kAutoplay, v);
+    state = state.copyWith(autoplay: v);
   }
 
   void acceptLegal() {

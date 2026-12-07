@@ -118,9 +118,9 @@ class SystemBridge(private val activity: Activity, messenger: BinaryMessenger) :
             }
             // Nombres de países en español (Radio Browser los da en inglés).
             "countryNames" -> {
-                val es = java.util.Locale("es")
+                val lang = java.util.Locale(call.argument<String>("lang") ?: "es")
                 val codes = call.argument<List<String>>("codes") ?: emptyList()
-                result.success(codes.associateWith { java.util.Locale("", it).getDisplayCountry(es) })
+                result.success(codes.associateWith { java.util.Locale("", it).getDisplayCountry(lang) })
             }
             else -> result.notImplemented()
         }

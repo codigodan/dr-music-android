@@ -9,12 +9,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/router.dart';
 import 'app/theme.dart';
+import 'core/app_settings.dart';
 import 'data/downloads/download_manager.dart';
 import 'data/library/library_repository.dart';
 import 'data/local/local_music.dart';
 import 'data/radio/radio_browser.dart';
 import 'data/radio/radio_repository.dart';
 import 'data/radio/world.dart';
+import 'data/recommendations/recommender.dart';
 import 'data/lyrics/lrclib.dart';
 import 'data/lyrics/lyrics.dart';
 import 'data/youtube/youtube_repository.dart';
@@ -24,7 +26,9 @@ import 'dev/autotest_cold.dart';
 import 'dev/autotest_f2.dart';
 import 'dev/autotest_f3.dart';
 import 'dev/autotest_f4.dart';
+import 'dev/autotest_reco.dart';
 import 'dev/diag_download.dart';
+import 'dev/diag_listing.dart';
 import 'dev/diag_load.dart';
 import 'player/dr_audio_handler.dart';
 import 'player/player_providers.dart';
@@ -42,7 +46,7 @@ Future<void> main() async {
     for (final k in ['settings.legalAccepted', 'settings.batteryPromptShown']) k: prefs.getBool(k) ?? false,
   };
   final savedRecent = prefs.getStringList('search.recent');
-  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled) {
+  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled) {
     // La prueba automática no debe abrir los diálogos de primera vez.
     await prefs.setBool('settings.legalAccepted', true);
     await prefs.setBool('settings.batteryPromptShown', true);
@@ -88,6 +92,11 @@ Future<void> main() async {
     ),
   );
 
+  final recommender = Recommender(repo, library, prefs);
+  handler
+    ..recommender = recommender
+    ..autoplayEnabled = (() => prefs.getBool(AppSettingsNotifier.kAutoplay) ?? true);
+
   // La letra de cada canción se busca al empezar a sonar: al abrirla ya está
   // lista, y queda guardada para verla sin internet.
   handler.mediaItem.map((m) => m?.id).distinct().listen((_) {
@@ -106,10 +115,13 @@ Future<void> main() async {
       radioRepositoryProvider.overrideWithValue(radio),
       radioBrowserProvider.overrideWithValue(radioApi),
       lyricsStoreProvider.overrideWithValue(lyrics),
+      recommenderProvider.overrideWithValue(recommender),
     ],
     child: const DrMusicApp(),
   ));
-  if (const String.fromEnvironment('DIAG') == 'carga') {
+  if (const String.fromEnvironment('DIAG') == 'listas') {
+    unawaited(runListingDiagnostic());
+  } else if (const String.fromEnvironment('DIAG') == 'carga') {
     unawaited(runLoadDiagnostic(repo.ytdlp));
   } else if (f2TestEnabled) {
     unawaited(runF2Test(handler, repo, library, downloads, prefs, savedPrefs).whenComplete(() async {
@@ -125,6 +137,8 @@ Future<void> main() async {
         await prefs.setBool(e.key, e.value);
       }
     }));
+  } else if (recoTestEnabled) {
+    unawaited(runRecoTest(handler, repo, library, recommender, radioApi));
   } else if (f4TestEnabled) {
     unawaited(runF4Test(handler, repo, radioApi, lyrics));
   } else if (const String.fromEnvironment('DIAG') == 'descarga') {

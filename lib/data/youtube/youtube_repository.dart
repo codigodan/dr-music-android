@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/title_parser.dart';
 import '../models/track.dart';
+import 'browse_models.dart';
 import 'ytdlp.dart';
 
 /// De dónde salió el enlace de audio de una canción.
@@ -139,6 +141,83 @@ class YoutubeRepository {
   Future<List<Track>> search(String query) async {
     await _updating;
     return _yt.search(query);
+  }
+
+  // ---------------------------------------------------------------- explorar
+
+  /// Canciones por páginas: la búsqueda de YouTube (20 por página) desde la página [page]
+  /// (0 = la primera). yt-dlp solo pide a YouTube hasta la página necesaria.
+  static const pageSize = 20;
+
+  Future<List<Track>> searchPage(String query, int page) async {
+    await _updating;
+    if (page == 0) return _yt.search(query, limit: pageSize);
+    final end = (page + 1) * pageSize;
+    final j = await _yt.listing('ytsearch$end:$query', items: '${page * pageSize + 1}:$end');
+    return YtDlp.videosOf(j);
+  }
+
+  static String _results(String query, String filter) =>
+      'https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent(query)}&sp=$filter';
+
+  /// Canales de artistas (filtro "Canales" de YouTube), sin repetir el mismo artista.
+  Future<List<YtArtist>> searchArtists(String query) async {
+    await _updating;
+    final j = await _yt.listing(_results(query, 'EgIQAg%253D%253D'), items: '1:12');
+    final out = <YtArtist>[];
+    for (final e in YtDlp.entriesOf(j)) {
+      if ((e['id'] as String?)?.startsWith('UC') != true) continue;
+      final a = YtArtist.fromYtDlp(e);
+      final i = out.indexWhere((x) => normalizeName(x.name) == normalizeName(a.name));
+      if (i < 0) {
+        out.add(a);
+      } else if ((a.followers ?? 0) > (out[i].followers ?? 0)) {
+        out[i] = a; // el canal con más suscriptores (el oficial, no el automático)
+      }
+    }
+    return out;
+  }
+
+  /// Listas de reproducción (filtro "Listas" de YouTube).
+  Future<List<YtPlaylist>> searchPlaylists(String query) async {
+    await _updating;
+    final j = await _yt.listing(_results(query, 'EgIQAw%253D%253D'), items: '1:20');
+    return [
+      for (final e in YtDlp.entriesOf(j))
+        if (e['title'] != null && e['id'] is String && (e['id'] as String).length > 11) YtPlaylist.fromYtDlp(e),
+    ];
+  }
+
+  /// Álbumes oficiales del canal (pestaña "Lanzamientos"). Vacío si el canal no tiene.
+  Future<List<YtPlaylist>> artistAlbums(String channelId) async {
+    await _updating;
+    try {
+      final j = await _yt.listing('https://www.youtube.com/channel/$channelId/releases', items: '1:40');
+      return [
+        for (final e in YtDlp.entriesOf(j))
+          if (e['title'] != null && e['id'] is String) YtPlaylist.fromYtDlp(e, isAlbum: true),
+      ];
+    } on YtDlpException catch (e) {
+      if (e.message.contains('does not have a releases tab')) return const [];
+      rethrow;
+    }
+  }
+
+  /// Canciones de una lista o álbum. En los álbumes, el nombre del álbum va en cada canción.
+  Future<List<Track>> playlistTracks(YtPlaylist p) async {
+    await _updating;
+    final j = await _yt.listing('https://www.youtube.com/playlist?list=${p.id}', items: '1:200');
+    final tracks = YtDlp.videosOf(j);
+    if (!p.isAlbum) return tracks;
+    final album = (j['title'] as String?)?.replaceFirst(RegExp(r'^Album - '), '') ?? p.title;
+    return [for (final t in tracks) t.copyWith(album: album)];
+  }
+
+  /// Canciones parecidas a [id]: el "Mix" de YouTube de esa canción (~25, la primera es ella).
+  Future<List<Track>> related(String id) async {
+    await _updating;
+    final j = await _yt.listing('https://www.youtube.com/watch?v=$id&list=RDAMVM$id', items: '1:40');
+    return YtDlp.videosOf(j).where((t) => t.id != id).toList();
   }
 
   /// Enlace de audio de [id], indicando de dónde salió.
