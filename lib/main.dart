@@ -23,6 +23,7 @@ import 'dev/autotest.dart';
 import 'dev/autotest_cold.dart';
 import 'dev/autotest_f2.dart';
 import 'dev/autotest_f3.dart';
+import 'dev/autotest_f4.dart';
 import 'dev/diag_download.dart';
 import 'dev/diag_load.dart';
 import 'player/dr_audio_handler.dart';
@@ -41,7 +42,7 @@ Future<void> main() async {
     for (final k in ['settings.legalAccepted', 'settings.batteryPromptShown']) k: prefs.getBool(k) ?? false,
   };
   final savedRecent = prefs.getStringList('search.recent');
-  if (autotestEnabled || f2TestEnabled || f3TestEnabled) {
+  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled) {
     // La prueba automática no debe abrir los diálogos de primera vez.
     await prefs.setBool('settings.legalAccepted', true);
     await prefs.setBool('settings.batteryPromptShown', true);
@@ -124,6 +125,8 @@ Future<void> main() async {
         await prefs.setBool(e.key, e.value);
       }
     }));
+  } else if (f4TestEnabled) {
+    unawaited(runF4Test(handler, repo, radioApi, lyrics));
   } else if (const String.fromEnvironment('DIAG') == 'descarga') {
     unawaited(runDownloadDiagnostic(repo, library, downloads, handler));
   } else if (const String.fromEnvironment('DIAG') == 'frio') {

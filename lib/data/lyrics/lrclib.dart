@@ -42,7 +42,11 @@ class LyricsStore {
     final key = t.id;
     final running = _inflight[key];
     if (running != null) return running;
-    final f = _get(t, fetch).whenComplete(() => _inflight.remove(key));
+    // Con llaves: si el callback devolviera el Future quitado, whenComplete lo esperaría
+    // y la búsqueda se esperaría a sí misma para siempre.
+    final f = _get(t, fetch).whenComplete(() {
+      _inflight.remove(key);
+    });
     return _inflight[key] = f;
   }
 

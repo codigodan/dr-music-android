@@ -188,6 +188,8 @@ class _TopBar extends ConsumerWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(
+              // Sin esto la columna ocupa toda la pantalla y la fila centra la X y la carátula.
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(t?.title ?? 'Nada sonando',
