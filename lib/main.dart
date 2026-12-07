@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/router.dart';
+import 'app/splash.dart';
 import 'app/theme.dart';
 import 'core/app_settings.dart';
 import 'data/downloads/download_manager.dart';
@@ -40,6 +41,10 @@ Future<void> main() async {
     statusBarColor: Colors.transparent,
     systemNavigationBarColor: AppColors.surface,
   ));
+
+  // Pantalla de inicio de Flutter desde el primer instante (sigue a la nativa de Android)
+  // mientras se abren la base de datos, yt-dlp y el reproductor.
+  runApp(const SplashApp());
 
   final prefs = await SharedPreferences.getInstance();
   // Prueba F2: guarda los ajustes del usuario para restaurarlos al final.

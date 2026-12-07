@@ -3,9 +3,18 @@ library;
 
 const appName = 'DR Music Free';
 
-/// Repositorio en GitHub ("usuario/repositorio"). Se crea en la F5: mientras sea null
-/// no se buscan actualizaciones ni se muestra el enlace al código.
-const String? _githubRepo = null;
+/// Autor público de la app (nunca datos personales).
+const appAuthor = 'Código Dan';
+
+/// Repositorio público en la organización de GitHub "codigodan" (github.com/codigodan).
+const githubOwner = 'codigodan';
+const githubRepoName = 'dr-music-free-android';
+
+/// Cambia a true en la F5, cuando el repositorio sea público y tenga su primer Release.
+/// Mientras sea false no se buscan actualizaciones ni se muestra el enlace al código.
+const _repoPublished = false;
+
+const String? _githubRepo = _repoPublished ? '$githubOwner/$githubRepoName' : null;
 
 /// Solo para pruebas: --dart-define=UPDATE_REPO=usuario/repositorio.
 const _repoForTests = String.fromEnvironment('UPDATE_REPO');

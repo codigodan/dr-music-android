@@ -134,7 +134,7 @@ class AboutScreen extends StatelessWidget {
           const Text('Licencia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           const Text(
-            '© 2026 Código Dan. Software libre bajo la licencia GNU GPL-3.0: puedes usarlo, '
+            '© 2026 $appAuthor. Software libre bajo la licencia GNU GPL-3.0: puedes usarlo, '
             'estudiarlo, modificarlo y compartirlo, siempre que las versiones que distribuyas sigan siendo '
             'GPL-3.0 e incluyan su código fuente.\n\n'
             'Usa yt-dlp (Unlicense) mediante youtubedl-android (GPL-3.0), con Python y QuickJS.',
@@ -153,7 +153,7 @@ class AboutScreen extends StatelessWidget {
                 context: context,
                 applicationName: appName,
                 applicationVersion: v,
-                applicationLegalese: '© 2026 Código Dan · GPL-3.0',
+                applicationLegalese: '© 2026 $appAuthor · GPL-3.0',
               );
               },
             ),

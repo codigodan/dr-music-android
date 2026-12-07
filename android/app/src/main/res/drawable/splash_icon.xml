@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de la pantalla de inicio (Android 12+): el cuadro redondeado con la nota, igual que
+     AppLogo en Flutter (cuadro de 72 en un lienzo de 108, esquinas 22 %, nota al 68 %).
+     HyperOS lo muestra entero; Android puro lo recorta en círculo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M33.84,18 H74.16 A15.84,15.84 0 0 1 90,33.84 V74.16 A15.84,15.84 0 0 1 74.16,90 H33.84 A15.84,15.84 0 0 1 18,74.16 V33.84 A15.84,15.84 0 0 1 33.84,18 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="18" android:startY="18" android:endX="90" android:endY="90"
+                android:startColor="#FF4DBCF8" android:endColor="#FF1B6FB5"/>
+        </aapt:attr>
+    </path>
+    <group android:translateX="27.480" android:translateY="30.540"
+        android:scaleX="2.0400" android:scaleY="2.0400">
+        <path android:pathData="M9,18 L9,6 L20,4 L20,16" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4"
+            android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+        <path android:pathData="M2.8,18 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0 M13.8,16 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" android:fillColor="#FFFFFFFF"/>
+    </group>
+</vector>

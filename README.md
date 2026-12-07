@@ -22,9 +22,13 @@ anuncios.
 
 En este orden:
 
-1. **Repositorio público en GitHub** con el código, el README y la licencia GPL-3.0.
-2. **GitHub Actions** que compila y firma el APK de release (la llave de firma va en los
-   secretos del repositorio, nunca en el código).
+1. **Repositorio público en GitHub** en la organización
+   [codigodan](https://github.com/codigodan) (`codigodan/dr-music-free-android`), con el código,
+   el README y la licencia GPL-3.0. Autor de los commits: "Código Dan"
+   <codigodan@users.noreply.github.com>. La app ya apunta ahí para buscar actualizaciones.
+2. **GitHub Actions** que compila y firma el APK de release. El certificado de la llave de firma
+   lleva solo "Código Dan" (CN=Código Dan, sin datos personales); la llave y sus contraseñas van
+   en los secretos del repositorio, nunca en el código.
 3. **Primer Release** con el APK `DR-Music-Free-vX.Y.Z.apk` y sus novedades. La app ya revisa
    GitHub Releases una vez al día y avisa "Hay una nueva versión".
 4. **Página web en Cloudflare Pages** (gratis, dominio `.pages.dev`, sin anuncios): colores de la
