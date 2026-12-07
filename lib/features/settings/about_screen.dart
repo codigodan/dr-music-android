@@ -1,18 +1,71 @@
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_info.dart';
+import '../../system/system_channel.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/legal_notice.dart';
+import 'update_dialog.dart';
 
-const appName = 'DR Music Free';
-const appVersion = '1.0.0';
+/// Versión instalada (la de pubspec.yaml, leída de Android).
+final _version = SystemChannel.appVersion();
 
-/// Repositorio público: se crea en la F5. Mientras sea null, el botón dice "Próximamente".
-const String? repoUrl = null;
 const facebookUrl = 'https://facebook.com/codigodan';
+
+/// Donación voluntaria: Ko-fi y llave Bre-B. La app es y seguirá siendo gratis.
+void _showDonate(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Invítame un café ☕', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              const Text(
+                'DR Music Free es y seguirá siendo gratis, sin anuncios y sin funciones de pago. '
+                'Si te gusta y quieres apoyar su desarrollo, puedes invitarme un café. Es totalmente voluntario.',
+                style: TextStyle(color: AppColors.textDim, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              if (koFiUrl != null)
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    icon: const Icon(LucideIcons.coffee, size: 18),
+                    label: const Text('Apoyar en Ko-fi'),
+                    onPressed: () => launchUrl(Uri.parse(koFiUrl!), mode: LaunchMode.externalApplication),
+                  ),
+                ),
+              if (breBKey != null) ...[
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(LucideIcons.key),
+                  title: const Text('Llave Bre-B (Colombia)'),
+                  subtitle: SelectableText(breBKey!,
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent)),
+                  trailing: IconButton(
+                    tooltip: 'Copiar llave',
+                    icon: const Icon(LucideIcons.copy),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: breBKey!));
+                      ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Llave copiada')));
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -31,11 +84,15 @@ class AboutScreen extends StatelessWidget {
             children: [
               const AppLogo(),
               const SizedBox(width: 16),
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(appName, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                  Text('Versión $appVersion · Android', style: TextStyle(color: AppColors.textDim)),
+                  const Text(appName, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  FutureBuilder<String>(
+                    future: _version,
+                    builder: (_, s) =>
+                        Text('Versión ${s.data ?? '…'} · Android', style: const TextStyle(color: AppColors.textDim)),
+                  ),
                 ],
               ),
             ],
@@ -50,6 +107,13 @@ class AboutScreen extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              const CheckUpdatesButton(),
+              if (donationsEnabled)
+                OutlinedButton.icon(
+                  icon: const Text('☕'),
+                  label: const Text('Invítame un café'),
+                  onPressed: () => _showDonate(context),
+                ),
               OutlinedButton.icon(
                 icon: const Icon(LucideIcons.code, size: 18),
                 label: Text(repoUrl == null ? 'Código en GitHub (próximamente)' : 'Código en GitHub'),
@@ -82,12 +146,16 @@ class AboutScreen extends StatelessWidget {
             child: OutlinedButton.icon(
               icon: const Icon(LucideIcons.scrollText, size: 18),
               label: const Text('Licencias de las librerías'),
-              onPressed: () => showLicensePage(
+              onPressed: () async {
+                final v = await _version;
+                if (!context.mounted) return;
+                showLicensePage(
                 context: context,
                 applicationName: appName,
-                applicationVersion: appVersion,
+                applicationVersion: v,
                 applicationLegalese: '© 2026 Código Dan · GPL-3.0',
-              ),
+              );
+              },
             ),
           ),
         ],

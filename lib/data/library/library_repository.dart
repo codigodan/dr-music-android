@@ -127,6 +127,14 @@ class LibraryRepository {
 
   void _notify() => _changes.add(++_revision);
 
+  /// Vuelve a leer todo de la base (después de importar una copia de seguridad).
+  Future<void> reloadAll() async {
+    _songs.clear();
+    _stats.clear();
+    await _load();
+    _notify();
+  }
+
   // ------------------------------------------------------------ canciones
 
   /// La versión guardada de [t] (con corazón, descarga y metadatos corregidos).

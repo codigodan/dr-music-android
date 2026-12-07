@@ -22,6 +22,13 @@ class Preparing {
   final DateTime since;
 }
 
+/// Temporizador para dormir: a una hora o al terminar la canción.
+class SleepTimer {
+  const SleepTimer({this.endsAt, this.endOfTrack = false});
+  final DateTime? endsAt;
+  final bool endOfTrack;
+}
+
 /// Tiempo desde que se pidió una canción hasta que sonó.
 class StartTiming {
   StartTiming(this.track, this.elapsed, this.source, this.at);
@@ -101,6 +108,71 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   bool _wantPlay = false;
   bool _retried = false;
   final _rng = Random();
+
+  // ---------------------------------------------------------------- temporizador para dormir
+
+  /// Temporizador activo (null si no hay).
+  final sleepTimer = BehaviorSubject<SleepTimer?>.seeded(null);
+  Timer? _sleepTick;
+  double _volume = 1;
+
+  /// El volumen baja poco a poco durante este tiempo antes de pausar.
+  static const sleepFade = Duration(seconds: 30);
+
+  /// Pone el temporizador: [after] minutos, o [endOfTrack] (al terminar la canción). Sin nada, lo apaga.
+  void setSleepTimer({Duration? after, bool endOfTrack = false}) {
+    _sleepTick?.cancel();
+    _setVolume(1);
+    if (after == null && !endOfTrack) {
+      sleepTimer.add(null);
+      return;
+    }
+    sleepTimer.add(SleepTimer(endsAt: after == null ? null : DateTime.now().add(after), endOfTrack: endOfTrack));
+    _sleepTick = Timer.periodic(const Duration(milliseconds: 400), (_) => _sleepStep());
+  }
+
+  /// Cuánto falta para que se pause (null si aún no se sabe, p. ej. preparando la canción).
+  Duration? sleepRemaining() {
+    final s = sleepTimer.value;
+    if (s == null) return null;
+    if (s.endsAt != null) return s.endsAt!.difference(DateTime.now());
+    if (isRadio || preparing.value != null) return null;
+    final d = _player.duration ?? mediaItem.value?.duration;
+    return d == null ? null : d - _player.position;
+  }
+
+  /// Volumen actual del temporizador (1 = normal).
+  double get sleepVolume => _volume;
+
+  void _setVolume(double v) {
+    if ((v - _volume).abs() < .01) return;
+    _volume = v;
+    unawaited(_player.setVolume(v));
+  }
+
+  void _sleepStep() {
+    final left = sleepRemaining();
+    if (left == null) return;
+    if (left <= Duration.zero) {
+      // "Al terminar la canción" lo resuelve _onCompleted (si no, pasaría a la siguiente).
+      if (sleepTimer.value?.endsAt != null) unawaited(_sleepNow());
+    } else if (left < sleepFade && _player.playing) {
+      // Baja de 100 % a 0 % en los últimos 30 s.
+      _setVolume((left.inMilliseconds / sleepFade.inMilliseconds).clamp(0.0, 1.0));
+    } else {
+      _setVolume(1);
+    }
+  }
+
+  /// Se acabó el tiempo: pausa y deja el volumen como estaba para la próxima vez.
+  Future<void> _sleepNow() async {
+    _sleepTick?.cancel();
+    sleepTimer.add(null);
+    debugPrint('DRSLEEP pausa por el temporizador');
+    await pause();
+    _volume = 1;
+    await _player.setVolume(1);
+  }
 
   /// Canción en preparación (null si no hay ninguna).
   final preparing = BehaviorSubject<Preparing?>.seeded(null);
@@ -664,6 +736,13 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     if (isRadio) {
       // Una emisora no "termina": se cortó la transmisión. Se reconecta una vez.
       _reconnectRadio();
+      return;
+    }
+    // "Al terminar la canción": no sigue con la próxima.
+    if (sleepTimer.value?.endOfTrack == true) {
+      _endSession('ended');
+      _wantPlay = false;
+      unawaited(_sleepNow());
       return;
     }
     if (playbackState.value.repeatMode == AudioServiceRepeatMode.one) {

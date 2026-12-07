@@ -13,6 +13,8 @@ import '../data/radio/radio_browser.dart';
 import '../data/radio/radio_repository.dart';
 import '../data/radio/radio_station.dart';
 import '../data/recommendations/recommender.dart';
+import '../data/updates/update_checker.dart';
+import '../data/backup/backup_service.dart';
 
 import '../data/youtube/youtube_repository.dart';
 import '../core/app_settings.dart';
@@ -26,6 +28,7 @@ final audioHandlerProvider = Provider<DrAudioHandler>((ref) => throw Unimplement
 final mediaItemProvider = StreamProvider<MediaItem?>((ref) => ref.watch(audioHandlerProvider).mediaItem);
 final playbackStateProvider =
     StreamProvider<PlaybackState>((ref) => ref.watch(audioHandlerProvider).playbackState);
+final sleepTimerProvider = StreamProvider<SleepTimer?>((ref) => ref.watch(audioHandlerProvider).sleepTimer);
 final queueProvider = StreamProvider<List<MediaItem>>((ref) => ref.watch(audioHandlerProvider).queue);
 final preparingProvider = StreamProvider<Preparing?>((ref) => ref.watch(audioHandlerProvider).preparing);
 final positionProvider = StreamProvider<Duration>((ref) => ref.watch(audioHandlerProvider).positionStream);
@@ -113,6 +116,13 @@ final radioTopProvider = FutureProvider.family<List<RadioStation>, String>(
 
 final radioCountriesProvider =
     FutureProvider<List<RadioCountry>>((ref) => ref.watch(radioBrowserProvider).countries());
+
+// ------------------------------------------------------------------ actualizaciones
+
+final backupProvider = Provider<BackupService>((ref) =>
+    BackupService(ref.watch(libraryProvider), ref.watch(radioRepositoryProvider), ref.watch(prefsProvider)));
+
+final updateCheckerProvider = Provider<UpdateChecker>((ref) => UpdateChecker(ref.watch(prefsProvider)));
 
 // ------------------------------------------------------------------ recomendaciones
 

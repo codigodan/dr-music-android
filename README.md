@@ -5,7 +5,7 @@ DR Music Free para escritorio, hecha en Flutter. Busca y reproduce música de Yo
 directamente desde el celular con [yt-dlp](https://github.com/yt-dlp/yt-dlp), sin servidor y sin
 anuncios.
 
-> **Estado:** en desarrollo (fase 4 de 5). F1, F2 y F3 terminadas.
+> **Estado:** en desarrollo (fase 5 de 5). F1, F2, F3 y F4 terminadas.
 
 ## Funciones
 
@@ -14,8 +14,27 @@ anuncios.
 | F1 | Buscar y reproducir desde YouTube con yt-dlp, música en segundo plano, controles en la notificación y en la pantalla de bloqueo, botón "Actualizar YouTube (yt-dlp)" y guía de batería para Xiaomi/HyperOS | Lista |
 | F2 | Favoritas, listas de reproducción, descargas (M4A/AAC, u Opus si no hay M4A), biblioteca, historial y mixes automáticos | Lista |
 | F3 | Música local del celular y radio en vivo ([Radio Browser](https://www.radio-browser.info)): países por continente, "Sorpréndeme" y géneros de todo el mundo | Lista |
-| F4 | Letras sincronizadas ([LRCLIB](https://lrclib.net)) que se guardan para verlas sin internet, ajuste de sincronía y modo karaoke a pantalla completa | En curso |
-| F5 | Diseño final, mapa interactivo de la radio (tocar un lugar y oír sus emisoras), bienvenida con nombre, fondos personalizados, APK firmado y publicación | Pendiente |
+| F4 | Letras sincronizadas ([LRCLIB](https://lrclib.net)) que se guardan para verlas sin internet, ajuste de sincronía, "Buscar letra" a mano (corrigiendo título y artista) y modo karaoke a pantalla completa | Lista |
+| Extras | Búsqueda con pestañas (canciones, artistas, listas y álbumes) y scroll infinito; reproducción automática, "Iniciar radio" y "Para ti" sin repetir lo escuchado; temporizador para dormir; copia de seguridad en un archivo; aviso de nuevas versiones | Lista |
+| F5 | Diseño final, mapa interactivo de la radio (tocar un lugar y oír sus emisoras), bienvenida con nombre, fondos personalizados, APK firmado, página web y publicación | Pendiente |
+
+## Plan de la F5 (publicación)
+
+En este orden:
+
+1. **Repositorio público en GitHub** con el código, el README y la licencia GPL-3.0.
+2. **GitHub Actions** que compila y firma el APK de release (la llave de firma va en los
+   secretos del repositorio, nunca en el código).
+3. **Primer Release** con el APK `DR-Music-Free-vX.Y.Z.apk` y sus novedades. La app ya revisa
+   GitHub Releases una vez al día y avisa "Hay una nueva versión".
+4. **Página web en Cloudflare Pages** (gratis, dominio `.pages.dev`, sin anuncios): colores de la
+   app, capturas, video o GIF del karaoke, lista de funciones, botón grande "Descargar APK" a la
+   última versión, guía para instalar un APK en Android y en Xiaomi/HyperOS, aviso legal, enlaces
+   al código y a facebook.com/codigodan, y la firma "Hecho con ❤️ por Código Dan".
+5. **Publicación en Código Dan.**
+
+Donaciones voluntarias y discretas: botón "Invítame un café ☕" en la página y en
+Ajustes → Acerca de, con Ko-fi y una llave Bre-B tipo alias. La app es y seguirá siendo gratis.
 
 ## Instalación
 

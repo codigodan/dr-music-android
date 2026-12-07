@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
 import '../player/player_providers.dart';
+import '../features/settings/update_dialog.dart';
 import '../widgets/legal_notice.dart';
 import '../widgets/mini_player.dart';
 import 'theme.dart';
@@ -43,8 +44,20 @@ class _AppShellState extends ConsumerState<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!ref.read(appSettingsProvider).legalAccepted) {
         showLegalDialog(context, ref.read(appSettingsProvider.notifier).acceptLegal);
+      } else {
+        _checkUpdates();
       }
     });
+  }
+
+  /// Al abrir la app (máximo una vez al día): ¿hay una versión nueva en GitHub?
+  Future<void> _checkUpdates() async {
+    try {
+      final u = await ref.read(updateCheckerProvider).checkDaily();
+      if (u != null && mounted) await showUpdateDialog(context, u);
+    } catch (_) {
+      // Sin internet o GitHub no responde: se intentará otro día.
+    }
   }
 
   @override

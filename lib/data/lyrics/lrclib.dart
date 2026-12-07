@@ -8,6 +8,34 @@ import 'package:sqflite/sqflite.dart';
 import '../models/track.dart';
 import 'lyrics.dart';
 
+/// Un resultado de LRCLIB para elegir a mano.
+class LyricsCandidate {
+  const LyricsCandidate(this.raw);
+  final Map<String, dynamic> raw;
+
+  String get title => (raw['trackName'] as String?) ?? '';
+  String get artist => (raw['artistName'] as String?) ?? '';
+  String? get album => raw['albumName'] as String?;
+  Duration? get duration =>
+      raw['duration'] is num ? Duration(milliseconds: ((raw['duration'] as num) * 1000).round()) : null;
+  bool get synced => (raw['syncedLyrics'] as String?)?.isNotEmpty ?? false;
+  bool get instrumental => raw['instrumental'] == true;
+
+  /// Primeras líneas, para reconocer la letra antes de elegirla.
+  String get preview => ((raw['plainLyrics'] as String?) ?? '')
+      .split('\n')
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .take(2)
+      .join(' / ');
+
+  /// Diferencia en segundos con la duración de la canción (enorme si LRCLIB no la da).
+  double durationDiff(double secs) {
+    final d = (raw['duration'] as num?)?.toDouble();
+    return d == null ? double.infinity : (d - secs).abs();
+  }
+}
+
 /// Letras desde LRCLIB (lrclib.net: gratis, sin clave). Es la misma lógica de la
 /// app de escritorio (backend/lyrics.py).
 ///
@@ -55,8 +83,10 @@ class LyricsStore {
     if (cached != null) return cached;
     if (!fetch) return const Lyrics(LyricsStatus.disabled);
     final Map<String, dynamic>? found;
+    // Si el usuario corrigió el título o el artista para esta canción, se busca con eso.
+    final q = await correction(t.id);
     try {
-      found = await _lookup(t.title, t.artist, t.duration);
+      found = await _lookup(q?.title ?? t.title, q == null ? t.artist : (q.artist.isEmpty ? null : q.artist), t.duration);
     } on SocketException catch (e) {
       debugPrint('DRLYRICS sin conexión: $e');
       return const Lyrics(LyricsStatus.offline);
@@ -64,11 +94,16 @@ class LyricsStore {
       debugPrint('DRLYRICS LRCLIB falló: $e');
       return const Lyrics(LyricsStatus.unavailable);
     }
+    return _save(t.id, found);
+  }
+
+  /// Guarda el resultado (o "sin letra") de [key] y lo devuelve como letra.
+  Future<Lyrics> _save(String key, Map<String, dynamic>? found) async {
     final result = _result(found);
     await _db.insert(
       'lyrics',
       {
-        'key': t.id,
+        'key': key,
         'status': result.$1.name,
         'synced': result.$2,
         'plain': result.$3,
@@ -79,6 +114,49 @@ class LyricsStore {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     return _build(result.$1, result.$2, result.$3, 0);
+  }
+
+  // ---------------------------------------------------------------- búsqueda a mano
+
+  /// Título y artista corregidos por el usuario para [key] (null si no hay corrección).
+  Future<({String title, String artist})?> correction(String key) async {
+    final rows = await _db.query('lyrics_queries', where: 'key = ?', whereArgs: [key], limit: 1);
+    if (rows.isEmpty) return null;
+    return (title: rows.first['title'] as String, artist: rows.first['artist'] as String);
+  }
+
+  /// Resultados de LRCLIB para lo que escribió el usuario, los más parecidos en duración primero.
+  Future<List<LyricsCandidate>> searchManual(String title, String artist, {Duration? duration}) async {
+    final q = artist.trim().isEmpty
+        ? {'q': title.trim()}
+        : {'track_name': title.trim(), 'artist_name': artist.trim()};
+    var results = await _fetch('/api/search', q);
+    // Si con artista no hay nada, se prueba con las dos cosas juntas.
+    if ((results is! List || results.isEmpty) && artist.trim().isNotEmpty) {
+      results = await _fetch('/api/search', {'q': '${title.trim()} ${artist.trim()}'});
+    }
+    final list = [
+      for (final r in (results is List ? results : const []).whereType<Map<String, dynamic>>())
+        if (_usable(r)) LyricsCandidate(r),
+    ];
+    final secs = duration == null ? null : duration.inMilliseconds / 1000;
+    if (secs != null) {
+      list.sort((a, b) {
+        // Primero las sincronizadas con duración parecida (±4 s), luego por cercanía.
+        int rank(LyricsCandidate c) => (c.durationDiff(secs) <= _tolerance ? 0 : 2) + (c.synced ? 0 : 1);
+        final r = rank(a).compareTo(rank(b));
+        return r != 0 ? r : a.durationDiff(secs).compareTo(b.durationDiff(secs));
+      });
+    }
+    return list.take(30).toList();
+  }
+
+  /// Usa [c] como letra de [t] y recuerda la corrección para las próximas búsquedas.
+  Future<void> useCandidate(Track t, LyricsCandidate c, {required String title, required String artist}) async {
+    await _db.insert('lyrics_queries', {'key': t.id, 'title': title.trim(), 'artist': artist.trim()},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    await _save(t.id, c.raw);
+    changes.add(t.id);
   }
 
   /// Corre la letra de una canción: positivo = la letra se adelanta.

@@ -122,6 +122,10 @@ class SystemBridge(private val activity: Activity, messenger: BinaryMessenger) :
                 val codes = call.argument<List<String>>("codes") ?: emptyList()
                 result.success(codes.associateWith { java.util.Locale("", it).getDisplayCountry(lang) })
             }
+            // Versión instalada (la de pubspec.yaml): para avisar de actualizaciones.
+            "appVersion" -> result.success(
+                activity.packageManager.getPackageInfo(pkg, 0).versionName
+            )
             else -> result.notImplemented()
         }
     }

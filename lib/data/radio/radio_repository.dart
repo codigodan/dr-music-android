@@ -21,6 +21,7 @@ class RadioRepository {
     _favorites
       ..clear()
       ..addAll(rows.map((r) => r['uuid'] as String));
+    _changes.add(++_revision);
   }
 
   bool isFavorite(String uuid) => _favorites.contains(uuid);

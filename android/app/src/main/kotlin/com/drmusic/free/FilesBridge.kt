@@ -1,0 +1,94 @@
+package com.drmusic.free
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
+
+/**
+ * Guardar y abrir archivos con el selector de Android (sin permisos de almacenamiento):
+ * el usuario elige dónde guardar la copia de seguridad y qué archivo importar.
+ */
+class FilesBridge(private val activity: Activity, messenger: BinaryMessenger) :
+    MethodChannel.MethodCallHandler {
+
+    private val io = Executors.newSingleThreadExecutor()
+    private var pending: MethodChannel.Result? = null
+    private var pendingText: String? = null
+
+    init {
+        MethodChannel(messenger, "drmusic/files").setMethodCallHandler(this)
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (pending != null) {
+            result.error("BUSY", "Ya hay un selector de archivos abierto", null)
+            return
+        }
+        when (call.method) {
+            // Crea el archivo donde el usuario elija y escribe el texto. Devuelve el nombre o null si canceló.
+            "saveText" -> {
+                pending = result
+                pendingText = call.argument<String>("text")
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = call.argument<String>("mime") ?: "application/json"
+                    putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+                }
+                activity.startActivityForResult(intent, REQUEST_SAVE)
+            }
+            // Abre un archivo elegido por el usuario y devuelve su texto (null si canceló).
+            "openText" -> {
+                pending = result
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    // Algunos gestores no reconocen .json como application/json: se aceptan todos.
+                    type = "*/*"
+                }
+                activity.startActivityForResult(intent, REQUEST_OPEN)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    /** Lo llama MainActivity.onActivityResult. Devuelve true si era de este puente. */
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQUEST_SAVE && requestCode != REQUEST_OPEN) return false
+        val result = pending ?: return true
+        val text = pendingText
+        pending = null
+        pendingText = null
+        val uri: Uri? = if (resultCode == Activity.RESULT_OK) data?.data else null
+        if (uri == null) {
+            result.success(null)
+            return true
+        }
+        io.execute {
+            try {
+                val value: String? = if (requestCode == REQUEST_SAVE) {
+                    activity.contentResolver.openOutputStream(uri, "wt")!!.use { it.write((text ?: "").toByteArray()) }
+                    uri.lastPathSegment?.substringAfterLast('/') ?: "copia"
+                } else {
+                    activity.contentResolver.openInputStream(uri)!!.use { input ->
+                        val bytes = input.readBytes()
+                        if (bytes.size > MAX_BYTES) throw IllegalArgumentException("El archivo es demasiado grande")
+                        String(bytes)
+                    }
+                }
+                activity.runOnUiThread { result.success(value) }
+            } catch (e: Exception) {
+                activity.runOnUiThread { result.error("IO", e.message ?: "$e", null) }
+            }
+        }
+        return true
+    }
+
+    companion object {
+        private const val REQUEST_SAVE = 7301
+        private const val REQUEST_OPEN = 7302
+        private const val MAX_BYTES = 50 * 1024 * 1024
+    }
+}

@@ -14,6 +14,7 @@ import '../../widgets/playlist_picker.dart';
 import '../../widgets/track_tile.dart';
 import '../../widgets/preparing_label.dart';
 import 'queue_sheet.dart';
+import 'sleep_timer.dart';
 
 /// Pantalla completa "Reproduciendo".
 class NowPlayingScreen extends ConsumerWidget {
@@ -132,9 +133,10 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ),
-        radio
-            ? const SizedBox(width: 48)
-            : IconButton(
+        // Temporizador para dormir (con cuenta regresiva si está activo).
+        const SleepTimerButton(),
+        if (!radio)
+            IconButton(
                 tooltip: 'A continuación',
                 icon: const Icon(LucideIcons.listMusic, size: 24),
                 onPressed: onQueue,

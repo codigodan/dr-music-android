@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../data/lyrics/lyrics.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
+import 'manual_lyrics.dart';
 
 /// Canción que suena (null si no hay nada o es la radio).
 Track? currentSong(WidgetRef ref) {
@@ -97,6 +98,13 @@ class LyricsMessage extends ConsumerWidget {
                 onPressed: () => ref.read(lyricsStoreProvider).refresh(t),
                 icon: const Icon(LucideIcons.rotateCw, size: 18),
                 label: Text(status == LyricsStatus.none ? 'Buscar de nuevo' : 'Reintentar'),
+              ),
+            // No la encontró (o no es la versión correcta): buscar a mano corrigiendo título y artista.
+            if (status == LyricsStatus.none || status == LyricsStatus.instrumental)
+              FilledButton.icon(
+                onPressed: () => showManualLyricsSearch(context, ref, t),
+                icon: const Icon(LucideIcons.search, size: 18),
+                label: const Text('Buscar letra'),
               ),
             if (status == LyricsStatus.disabled)
               TextButton(

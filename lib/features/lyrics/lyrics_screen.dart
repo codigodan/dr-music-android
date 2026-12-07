@@ -9,6 +9,7 @@ import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
 import 'lyrics_common.dart';
+import 'manual_lyrics.dart';
 
 /// Letra de la canción que suena: resalta la línea, se desplaza sola y al
 /// tocar una línea la música salta a ese momento.
@@ -62,10 +63,12 @@ class LyricsScreen extends ConsumerWidget {
               onSelected: (v) {
                 if (v == 'sync') showSyncSheet(context, ref, track);
                 if (v == 'again') ref.read(lyricsStoreProvider).refresh(track);
+                if (v == 'manual') showManualLyricsSearch(context, ref, track);
               },
               itemBuilder: (_) => [
                 if (data!.status == LyricsStatus.synced)
                   const PopupMenuItem(value: 'sync', child: Text('Ajustar sincronía')),
+                const PopupMenuItem(value: 'manual', child: Text('¿Letra equivocada? Buscar a mano')),
                 const PopupMenuItem(value: 'again', child: Text('Buscar la letra de nuevo')),
               ],
             ),

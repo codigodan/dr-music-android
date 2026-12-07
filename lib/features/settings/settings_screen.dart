@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../data/backup/backup_service.dart';
+import '../../system/files_channel.dart';
 import '../../core/app_settings.dart';
 import '../../data/youtube/youtube_repository.dart';
 import '../../player/player_providers.dart';
@@ -68,6 +71,8 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.lyricsEnabled,
             onChanged: ref.read(appSettingsProvider.notifier).setLyricsEnabled,
           ),
+          const _Header('Copia de seguridad'),
+          const _BackupTiles(),
           const _Header('Información'),
           ListTile(
             leading: const Icon(LucideIcons.info),
@@ -181,4 +186,95 @@ class _StartTimings extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Exportar e importar me gusta, listas, historial, emisoras favoritas y ajustes.
+class _BackupTiles extends ConsumerStatefulWidget {
+  const _BackupTiles();
+
+  @override
+  ConsumerState<_BackupTiles> createState() => _BackupTilesState();
+}
+
+class _BackupTilesState extends ConsumerState<_BackupTiles> {
+  bool _busy = false;
+
+  void _snack(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _export() async {
+    setState(() => _busy = true);
+    try {
+      final backup = ref.read(backupProvider);
+      final json = await backup.exportJson();
+      final summary = BackupService.summary(BackupService.parse(json));
+      final d = DateTime.now();
+      final name = 'dr-music-free-copia-${d.year}-${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}.json';
+      final saved = await FilesChannel.saveText(name, json);
+      if (saved != null) _snack('Copia guardada: $summary');
+    } catch (e) {
+      _snack('No se pudo guardar la copia: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _import() async {
+    setState(() => _busy = true);
+    try {
+      final text = await FilesChannel.openText();
+      if (text == null || !mounted) return;
+      final data = BackupService.parse(text);
+      final s = BackupService.summary(data);
+      final when = s.exportedAt == null
+          ? ''
+          : ' del ${s.exportedAt!.day}/${s.exportedAt!.month}/${s.exportedAt!.year}';
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('¿Importar esta copia?'),
+          content: Text('Copia$when con $s.\n\n'
+              'Reemplaza tus me gusta, listas, historial, emisoras favoritas y ajustes actuales. '
+              'Tus canciones descargadas en este celular se conservan.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Importar')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      await ref.read(backupProvider).import(data);
+      ref.invalidate(appSettingsProvider);
+      ref.invalidate(radioCountryProvider);
+      ref.invalidate(forYouProvider);
+      unawaited(ref.read(downloadManagerProvider).verifyFiles());
+      _snack('Copia importada: $s');
+    } on BackupException catch (e) {
+      _snack(e.message);
+    } catch (e) {
+      _snack('No se pudo importar: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          ListTile(
+            leading: const Icon(LucideIcons.hardDriveUpload),
+            title: const Text('Exportar copia de seguridad'),
+            subtitle: const Text('Guarda en un archivo tus me gusta, listas, historial, emisoras favoritas, '
+                'letras corregidas y ajustes. No incluye los archivos de música.'),
+            trailing: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+            onTap: _busy ? null : _export,
+          ),
+          ListTile(
+            leading: const Icon(LucideIcons.hardDriveDownload),
+            title: const Text('Importar copia de seguridad'),
+            subtitle: const Text('Recupera todo desde un archivo exportado (en este u otro celular).'),
+            onTap: _busy ? null : _import,
+          ),
+        ],
+      );
 }
