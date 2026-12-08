@@ -184,7 +184,7 @@ Future<void> main() async {
   } else if (capturasTestEnabled) {
     unawaited(runCapturasTest(handler, repo));
   } else if (releaseTestEnabled) {
-    unawaited(runReleaseTest(handler, repo, library));
+    unawaited(runReleaseTest(handler, repo, library, recommender, radioApi, lyrics));
   } else if (logoTestEnabled) {
     unawaited(runLogoTest(handler, library));
   } else if (rapidoTestEnabled) {

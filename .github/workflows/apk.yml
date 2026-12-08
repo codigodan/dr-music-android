@@ -2,6 +2,7 @@
 # - Manual (Actions → "APK firmado" → Run workflow): deja el APK como artefacto para probarlo.
 # - Al subir una etiqueta vX.Y.Z: además crea un borrador de Release con el APK
 #   (se revisa y se publica a mano).
+# Solo se compila si pasa la "Prueba de la release" (YouTube en un emulador con la release).
 # La llave y sus contraseñas vienen de los secretos del repositorio; nunca están en el código.
 name: APK firmado
 
@@ -14,7 +15,12 @@ permissions:
   contents: write
 
 jobs:
+  # Antes de firmar: la release recién instalada tiene que buscar en YouTube (prueba-release.yml).
+  prueba:
+    uses: ./.github/workflows/prueba-release.yml
+
   apk:
+    needs: prueba
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

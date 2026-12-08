@@ -187,6 +187,9 @@ class YtDlpBridge(private val context: Context, messenger: BinaryMessenger) :
                 }
                 main.post { result.success(value) }
             } catch (e: Throwable) {
+                // Traza completa en el registro (en release las clases van ofuscadas por R8:
+                // se traducen con build/app/outputs/mapping/release/mapping.txt).
+                android.util.Log.e("DRYTDLP", "${call.method} falló", e)
                 main.post { result.error("YTDLP", e.message ?: e.toString(), null) }
             } finally {
                 if (wakeLock.isHeld) wakeLock.release()

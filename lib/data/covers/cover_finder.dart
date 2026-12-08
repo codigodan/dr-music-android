@@ -118,6 +118,10 @@ class CoverFinder {
     }
   }
 
+  /// Solo pruebas (DIAG=release): URL de la carátula en Deezer o iTunes, sin guardar nada.
+  Future<String?> searchOnlineForTest(String title, String artist) async =>
+      await _deezer(title, artist) ?? await _itunes(title, artist);
+
   Future<String?> _fetch(Track t) async {
     final artist = t.artist == 'Artista desconocido' ? null : t.artist;
     final title = cleanSongTitle(t.title);

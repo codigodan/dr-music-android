@@ -47,8 +47,12 @@ android {
         // yt-dlp (Python) solo se incluye para estas arquitecturas.
         // Prueba F1: solo arm64 (Redmi Note 15). En F5 se generan APK por arquitectura.
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            // DRMUSIC_ABIS (solo pruebas): p. ej. "x86_64" para el emulador de GitHub Actions.
+            abiFilters += (System.getenv("DRMUSIC_ABIS")?.split(",") ?: listOf("arm64-v8a"))
         }
+        // DRMUSIC_ID_SUFFIX (solo pruebas): instala una copia aparte (p. ej. ".prueba") para probar
+        // una instalación nueva sin tocar la app ni los datos de quien la usa.
+        System.getenv("DRMUSIC_ID_SUFFIX")?.takeIf { it.isNotBlank() }?.let { applicationIdSuffix = it }
     }
 
     // youtubedl-android necesita que las librerías nativas (Python, QuickJS)
@@ -58,7 +62,8 @@ android {
             useLegacyPackaging = true
             // El módulo FFmpeg trae otras arquitecturas que abiFilters no quita.
             // Mientras se pruebe solo en arm64 se excluyen (en F5: un APK por arquitectura).
-            excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**")
+            val keep = System.getenv("DRMUSIC_ABIS")?.split(",") ?: listOf("arm64-v8a")
+            excludes += listOf("armeabi-v7a", "x86_64", "x86", "arm64-v8a").filter { it !in keep }.map { "lib/$it/**" }
         }
     }
 
@@ -80,6 +85,9 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // R8: reglas propias para yt-dlp (ver proguard-rules.pro).
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
