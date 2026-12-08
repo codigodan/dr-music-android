@@ -13,6 +13,12 @@ for _ in $(seq 1 200); do
   sleep 3
 done
 sed 's/^.*DRREL //' prueba.log
+# Cada comprobación que falló, como anotación (se ve en el resumen sin abrir el registro).
+grep -E 'DRREL (FALLA|EXCEPCION)' prueba.log | sed 's/^.*DRREL //' | while IFS= read -r l; do
+  echo "::error::$l"
+done
+grep -q 'DRREL FIN' prueba.log || echo "::error::La prueba no terminó (últimas líneas: $(tail -3 prueba.log | sed 's/^.*DRREL //' | tr '
+' ' '))"
 if ! grep -q 'DRREL FIN fallas=0' prueba.log; then
   echo "::error::La release no pasó la prueba de YouTube (yt-dlp, búsqueda o actualización). Ver el registro arriba."
   exit 1
