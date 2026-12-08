@@ -6,6 +6,7 @@ import '../features/library/collection_screens.dart';
 import '../features/library/downloads_screen.dart';
 import '../features/library/history_screen.dart';
 import '../features/library/library_screen.dart';
+import '../features/library/library_search_screen.dart';
 import '../features/library/phone_music_screen.dart';
 import '../features/library/playlist_screen.dart';
 import '../features/lyrics/karaoke_screen.dart';
@@ -110,6 +111,14 @@ final appRouter = GoRouter(
               GoRoute(path: 'descargas', builder: (_, _) => const DownloadsScreen()),
               GoRoute(path: 'celular', builder: (_, _) => const PhoneMusicScreen()),
               GoRoute(path: 'historial', builder: (_, _) => const HistoryScreen()),
+              GoRoute(
+                path: 'buscar',
+                builder: (_, s) => LibrarySearchScreen(
+                  key: ValueKey(s.uri.query),
+                  initialQuery: s.uri.queryParameters['q'] ?? '',
+                  initialSort: LibrarySort.values.asNameMap()[s.uri.queryParameters['orden']] ?? LibrarySort.name,
+                ),
+              ),
               GoRoute(path: 'lista/:id', builder: (_, s) => PlaylistScreen(id: int.parse(s.pathParameters['id']!))),
               GoRoute(
                 path: 'artistas',

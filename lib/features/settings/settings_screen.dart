@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../data/backup/backup_service.dart';
+import '../../data/covers/cover_finder.dart';
 import '../../system/files_channel.dart';
 import '../../core/app_settings.dart';
 import '../../core/backgrounds.dart';
@@ -74,6 +75,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const _Header('Personalización'),
           const _PersonalTiles(),
+          const _Header('Carátulas de tu música'),
+          const _CoverTiles(),
           const _Header('Copia de seguridad'),
           const _BackupTiles(),
           const _Header('Información'),
@@ -410,6 +413,120 @@ class _BackgroundChoice extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Carátulas para la música del celular: buscarlas en internet y guardarlas en los archivos.
+class _CoverTiles extends ConsumerStatefulWidget {
+  const _CoverTiles();
+
+  @override
+  ConsumerState<_CoverTiles> createState() => _CoverTilesState();
+}
+
+class _CoverTilesState extends ConsumerState<_CoverTiles> {
+  bool _busy = false;
+  int? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    _count();
+  }
+
+  Future<void> _count() async {
+    final n = (await coverFinder.pendingEmbeds()).length;
+    if (mounted) setState(() => _pending = n);
+  }
+
+  Future<void> _toggleEmbed(bool on) async {
+    if (!on) {
+      ref.read(appSettingsProvider.notifier).setEmbedCovers(false);
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Guardar carátulas en los archivos?'),
+        content: const Text(
+          'Las carátulas encontradas en internet se guardarán dentro de cada archivo de música '
+          '(con FFmpeg), para que también se vean en otros reproductores y en el PC.\n\n'
+          'Esto modifica tus archivos. Android te pedirá permiso antes de cambiarlos; '
+          'el audio no se toca.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Activar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    ref.read(appSettingsProvider.notifier).setEmbedCovers(true);
+    await _embedNow();
+  }
+
+  Future<void> _embedNow() async {
+    final items = await coverFinder.pendingEmbeds();
+    if (items.isEmpty) {
+      _snack('No hay carátulas pendientes: se guardarán cuando se encuentren nuevas.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await FilesChannel.embedCovers([
+        for (final i in items) {'uri': i['uri']!, 'cover': i['cover']!},
+      ]);
+      if (r['cancelled'] == true) {
+        _snack('No se modificó ningún archivo.');
+        return;
+      }
+      final failed = {for (final f in (r['failed'] as List? ?? const [])) (f as Map)['uri'] as String};
+      await coverFinder.markEmbedded([for (final i in items) if (!failed.contains(i['uri'])) i['id']!]);
+      _snack('Carátulas guardadas en ${r['ok']} archivos'
+          '${failed.isEmpty ? '' : '; ${failed.length} no se pudieron (formato no compatible o archivo protegido)'}.');
+    } catch (e) {
+      _snack('No se pudieron guardar: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+      await _count();
+    }
+  }
+
+  void _snack(String t) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(appSettingsProvider);
+    return Column(
+      children: [
+        SwitchListTile(
+          secondary: const Icon(LucideIcons.imageDown),
+          title: const Text('Buscar carátulas en internet'),
+          subtitle: const Text('Para la música del celular que no trae carátula: se buscan por título y artista '
+              '(Deezer, iTunes o YouTube) y se guardan para verlas sin internet.'),
+          value: s.onlineCovers,
+          onChanged: ref.read(appSettingsProvider.notifier).setOnlineCovers,
+        ),
+        SwitchListTile(
+          secondary: const Icon(LucideIcons.fileImage),
+          title: const Text('Guardar carátulas en los archivos'),
+          subtitle: const Text('Las mete dentro de cada canción para verlas también en otros reproductores. '
+              'Pide confirmación antes de modificar los archivos.'),
+          value: s.embedCovers,
+          onChanged: _busy ? null : _toggleEmbed,
+        ),
+        if (s.embedCovers && (_pending ?? 0) > 0)
+          ListTile(
+            leading: _busy
+                ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(LucideIcons.save),
+            title: Text(_busy ? 'Guardando carátulas…' : 'Guardar ahora ($_pending pendientes)'),
+            onTap: _busy ? null : _embedNow,
+          ),
+      ],
     );
   }
 }

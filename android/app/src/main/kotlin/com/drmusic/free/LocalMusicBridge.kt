@@ -19,8 +19,8 @@ import java.util.concurrent.Executors
 /**
  * Música guardada en el celular (biblioteca de Android, MediaStore).
  *
- * - scan: lista las canciones (más de 30 s, marcadas como música), sin las que
- *   descargó DR Music (esas ya están en la biblioteca como descargas).
+ * - scan: lista las canciones (más de 30 s, marcadas como música). Las descargas de la
+ *   app las quita LibraryRepository (solo las que tiene registradas).
  * - art: carátula incrustada en el archivo, guardada como JPG en la caché.
  */
 class LocalMusicBridge(private val context: Context, messenger: BinaryMessenger) {
@@ -72,7 +72,6 @@ class LocalMusicBridge(private val context: Context, messenger: BinaryMessenger)
         )?.use { c ->
             while (c.moveToNext()) {
                 val path = c.getString(7) ?: ""
-                if (path.contains("DR Music Free")) continue // descargas de la app
                 if (isPrivateAudio(path)) continue
                 val id = c.getLong(0)
                 out += mapOf(

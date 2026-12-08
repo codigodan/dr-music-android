@@ -7,7 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
 import '../data/library/library_repository.dart';
-import '../data/local/local_music.dart';
+import '../data/covers/cover_finder.dart';
 import '../data/models/track.dart';
 import '../data/radio/radio_browser.dart';
 import '../data/radio/radio_repository.dart';
@@ -481,7 +481,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     final t = _tracks[i] = _library.enrich(_tracks[i]);
     // Carátula del archivo (música del celular) para la notificación y la pantalla de bloqueo.
     if (t.isLocal && t.artUri == null) {
-      unawaited(localMusic.art(t.id).then((art) {
+      unawaited(coverFinder.coverFor(t).then((art) {
         if (art == null || token != _loadToken || _index != i || _tracks[i].id != t.id) return;
         _tracks[i] = _tracks[i].copyWith(artUri: art);
         mediaItem.add(_tracks[i].toMediaItem().copyWith(duration: mediaItem.value?.duration));

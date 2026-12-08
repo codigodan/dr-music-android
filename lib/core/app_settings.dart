@@ -17,7 +17,15 @@ class AppSettings {
     this.userName = '',
     this.welcomeDone = false,
     this.background = 'cover',
+    this.onlineCovers = true,
+    this.embedCovers = false,
   });
+
+  /// Buscar en internet las carátulas que faltan en la música del celular.
+  final bool onlineCovers;
+
+  /// Guardar esas carátulas dentro de los archivos (con FFmpeg, pidiendo permiso).
+  final bool embedCovers;
 
   /// Cómo quiere el usuario que lo saludemos ("Buenas noches, Dan"). Vacío = sin nombre.
   final String userName;
@@ -54,6 +62,8 @@ class AppSettings {
     String? userName,
     bool? welcomeDone,
     String? background,
+    bool? onlineCovers,
+    bool? embedCovers,
   }) =>
       AppSettings(
         prefetchSearch: prefetchSearch ?? this.prefetchSearch,
@@ -66,6 +76,8 @@ class AppSettings {
         userName: userName ?? this.userName,
         welcomeDone: welcomeDone ?? this.welcomeDone,
         background: background ?? this.background,
+        onlineCovers: onlineCovers ?? this.onlineCovers,
+        embedCovers: embedCovers ?? this.embedCovers,
       );
 }
 
@@ -80,6 +92,8 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   static const _kName = 'settings.userName';
   static const kWelcome = 'settings.welcomeDone';
   static const _kBackground = 'settings.background';
+  static const _kOnlineCovers = 'settings.onlineCovers';
+  static const _kEmbedCovers = 'settings.embedCovers';
 
   @override
   AppSettings build() {
@@ -95,7 +109,19 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       userName: p.getString(_kName) ?? '',
       welcomeDone: p.getBool(kWelcome) ?? false,
       background: p.getString(_kBackground) ?? 'cover',
+      onlineCovers: p.getBool(_kOnlineCovers) ?? true,
+      embedCovers: p.getBool(_kEmbedCovers) ?? false,
     );
+  }
+
+  void setOnlineCovers(bool v) {
+    ref.read(prefsProvider).setBool(_kOnlineCovers, v);
+    state = state.copyWith(onlineCovers: v);
+  }
+
+  void setEmbedCovers(bool v) {
+    ref.read(prefsProvider).setBool(_kEmbedCovers, v);
+    state = state.copyWith(embedCovers: v);
   }
 
   void setUserName(String v) {

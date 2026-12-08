@@ -11,6 +11,7 @@ import 'app/router.dart';
 import 'app/splash.dart';
 import 'app/theme.dart';
 import 'core/app_settings.dart';
+import 'data/covers/cover_finder.dart';
 import 'data/downloads/download_manager.dart';
 import 'data/library/library_repository.dart';
 import 'data/local/local_music.dart';
@@ -28,6 +29,7 @@ import 'dev/autotest_f2.dart';
 import 'dev/autotest_f3.dart';
 import 'dev/autotest_f4.dart';
 import 'dev/autotest_extras.dart';
+import 'dev/autotest_cd.dart';
 import 'dev/autotest_f5.dart';
 import 'dev/autotest_reco.dart';
 import 'dev/diag_download.dart';
@@ -53,7 +55,7 @@ Future<void> main() async {
     for (final k in ['settings.legalAccepted', 'settings.batteryPromptShown']) k: prefs.getBool(k) ?? false,
   };
   final savedRecent = prefs.getStringList('search.recent');
-  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled || f5TestEnabled) {
+  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled || f5TestEnabled || cdTestEnabled) {
     // La prueba automática no debe abrir los diálogos de primera vez.
     await prefs.setBool('settings.legalAccepted', true);
     await prefs.setBool('settings.batteryPromptShown', true);
@@ -65,6 +67,9 @@ Future<void> main() async {
   if (!autotestEnabled) unawaited(repo.updateIfStale());
 
   final library = await LibraryRepository.open();
+  // Carátulas de la música del celular (las que no traen la suya se buscan en internet).
+  await coverFinder.init(library.database, repo);
+  coverFinder.enabled = () => prefs.getBool('settings.onlineCovers') ?? true;
   // Canciones oficiales: yt-dlp trae título, artista y álbum de YouTube Music.
   repo.onResolved = (id, s) {
     if (s.track != null || s.album != null) {
@@ -147,6 +152,8 @@ Future<void> main() async {
     }));
   } else if (f5TestEnabled) {
     unawaited(runF5Test(handler, repo));
+  } else if (cdTestEnabled) {
+    unawaited(runCdTest(handler, library));
   } else if (extrasTestEnabled) {
     unawaited(runExtrasTest(handler, repo, library, radio, lyrics, prefs));
   } else if (recoTestEnabled) {

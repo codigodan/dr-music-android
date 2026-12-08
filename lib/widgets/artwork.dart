@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
+import '../data/covers/cover_finder.dart';
 import '../data/local/local_music.dart';
 import '../data/models/track.dart';
 
@@ -28,7 +29,7 @@ class Artwork extends StatelessWidget {
         dimension: size,
         child: t == null
             ? CoverPlaceholder(size: size)
-            : CoverImage(id: t.id, artUri: t.artUri, large: large, size: size),
+            : CoverImage(id: t.id, artUri: t.artUri, large: large, size: size, track: t),
       ),
     );
   }
@@ -49,7 +50,10 @@ class CoverPlaceholder extends StatelessWidget {
 
 /// Imagen según el origen: YouTube (miniatura), celular (carátula del archivo) o radio (logo).
 class CoverImage extends StatelessWidget {
-  const CoverImage({super.key, required this.id, this.artUri, this.large = false, this.size = 48});
+  const CoverImage({super.key, required this.id, this.artUri, this.large = false, this.size = 48, this.track});
+
+  /// La canción (con título y artista, para buscar la carátula en internet si el archivo no la trae).
+  final Track? track;
 
   final String id;
   final String? artUri;
@@ -62,8 +66,9 @@ class CoverImage extends StatelessWidget {
     if (id.startsWith(Track.radioPrefix)) return _RadioLogo(url: art, size: size);
     if (art != null && art.startsWith('/')) return _file(art);
     if (id.startsWith(Track.localPrefix)) {
+      final t = track;
       return FutureBuilder<String?>(
-        future: localMusic.art(id),
+        future: t == null ? localMusic.art(id) : coverFinder.coverFor(t),
         builder: (_, snap) => snap.data == null ? CoverPlaceholder(size: size) : _file(snap.data!),
       );
     }

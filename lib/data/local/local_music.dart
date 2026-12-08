@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../covers/cover_finder.dart';
 import '../models/track.dart';
 
 /// Música guardada en el celular (MediaStore de Android, vía LocalMusicBridge.kt).
 class LocalMusic {
   static const _channel = MethodChannel('drmusic/local');
   final _art = <String, Future<String?>>{};
+
+  /// Cuándo llegó cada archivo al celular (para ordenar por "recién agregadas").
+  final addedAt = <String, DateTime>{};
 
   /// Permiso para leer audio: READ_MEDIA_AUDIO en Android 13+, almacenamiento antes.
   Future<Permission> _permission() async {
@@ -43,15 +47,25 @@ class LocalMusic {
 
   Track _toTrack(Map<String, Object?> r) {
     final fileName = (r['fileName'] as String?) ?? '';
+    final stem = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
     var title = (r['title'] as String?)?.trim() ?? '';
-    if (title.isEmpty) title = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
     var artist = (r['artist'] as String?)?.trim() ?? '';
+    final noArtist = artist.isEmpty || artist == '<unknown>';
+    // Sin etiquetas, Android pone el nombre del archivo como título: se saca de ahí
+    // ("Juanes - La Camisa Negra (Official Video).mp3" → título y artista).
+    if (title.isEmpty || title == stem || noArtist) {
+      final g = guessFromFileName(fileName.isEmpty ? title : fileName);
+      if (title.isEmpty || title == stem) title = g.title;
+      if (noArtist && g.artist != null) artist = g.artist!;
+    }
     if (artist.isEmpty || artist == '<unknown>') artist = 'Artista desconocido';
     var album = (r['album'] as String?)?.trim();
     // Sin etiquetas, Android usa el nombre de la carpeta como álbum: eso no es un álbum.
     final folder = (r['folder'] as String?)?.trim();
     if (album == null || album.isEmpty || album == '<unknown>' || album == folder) album = null;
     final ms = (r['durationMs'] as num?)?.toInt();
+    final added = (r['addedAt'] as num?)?.toInt();
+    if (added != null) addedAt['${Track.localPrefix}${r['id']}'] = DateTime.fromMillisecondsSinceEpoch(added);
     return Track(
       id: '${Track.localPrefix}${r['id']}',
       title: title,
@@ -61,6 +75,9 @@ class LocalMusic {
       localUri: r['uri'] as String,
     );
   }
+
+  /// Olvida la carátula recordada (el archivo cambió).
+  void forgetArt(String trackId) => _art.remove(trackId);
 
   /// Ruta del JPG con la carátula del archivo (null si no tiene).
   Future<String?> art(String trackId) {

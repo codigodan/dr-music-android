@@ -33,7 +33,14 @@ class LibraryScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tu biblioteca'),
-        actions: [IconButton(tooltip: 'Nueva lista', icon: const Icon(LucideIcons.plus), onPressed: newPlaylist)],
+        actions: [
+          IconButton(
+            tooltip: 'Buscar en tu música',
+            icon: const Icon(LucideIcons.search),
+            onPressed: () => context.push('/biblioteca/buscar'),
+          ),
+          IconButton(tooltip: 'Nueva lista', icon: const Icon(LucideIcons.plus), onPressed: newPlaylist),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),

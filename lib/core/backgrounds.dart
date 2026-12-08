@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
+import '../data/covers/cover_finder.dart';
 import '../data/local/local_music.dart';
 import '../data/models/track.dart';
 
@@ -58,7 +59,7 @@ final _coverCache = <String, List<Color>>{};
 Future<ImageProvider?> _imageOf(String id) async {
   if (id.startsWith(Track.radioPrefix)) return null;
   if (id.startsWith(Track.localPrefix)) {
-    final path = await localMusic.art(id);
+    final path = await localMusic.art(id) ?? await coverFinder.onlineCover(id);
     return path == null ? null : ResizeImage(FileImage(File(path)), width: 112);
   }
   // Miniatura pequeña de YouTube: basta para sacar colores y es rápida.

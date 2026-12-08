@@ -18,6 +18,8 @@ class FilesBridge(private val activity: Activity, messenger: BinaryMessenger) :
     private val io = Executors.newSingleThreadExecutor()
     private var pending: MethodChannel.Result? = null
     private var pendingText: String? = null
+    private var pendingCovers: List<Map<String, String>>? = null
+    private val embedder by lazy { CoverEmbedder(activity.applicationContext) }
 
     init {
         MethodChannel(messenger, "drmusic/files").setMethodCallHandler(this)
@@ -50,12 +52,44 @@ class FilesBridge(private val activity: Activity, messenger: BinaryMessenger) :
                 }
                 activity.startActivityForResult(intent, REQUEST_OPEN)
             }
+            // Guarda carátulas dentro de los archivos (pide permiso a Android para modificarlos).
+            "embedCovers" -> {
+                @Suppress("UNCHECKED_CAST")
+                val items = (call.argument<List<Map<String, String>>>("items") ?: emptyList())
+                if (items.isEmpty()) {
+                    result.success(mapOf("ok" to 0, "failed" to emptyList<Any>()))
+                    return
+                }
+                val request = embedder.writeRequest(items.map { Uri.parse(it["uri"]) })
+                pending = result
+                pendingCovers = items
+                if (request == null) {
+                    onActivityResult(REQUEST_WRITE, Activity.RESULT_OK, null)
+                } else {
+                    activity.startIntentSenderForResult(request.intentSender, REQUEST_WRITE, null, 0, 0, 0)
+                }
+            }
             else -> result.notImplemented()
         }
     }
 
     /** Lo llama MainActivity.onActivityResult. Devuelve true si era de este puente. */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQUEST_WRITE) {
+            val result = pending ?: return true
+            val items = pendingCovers ?: emptyList()
+            pending = null
+            pendingCovers = null
+            if (resultCode != Activity.RESULT_OK) {
+                result.success(mapOf("ok" to 0, "failed" to emptyList<Any>(), "cancelled" to true))
+                return true
+            }
+            io.execute {
+                val value = embedder.embed(items)
+                activity.runOnUiThread { result.success(value) }
+            }
+            return true
+        }
         if (requestCode != REQUEST_SAVE && requestCode != REQUEST_OPEN) return false
         val result = pending ?: return true
         val text = pendingText
@@ -89,6 +123,7 @@ class FilesBridge(private val activity: Activity, messenger: BinaryMessenger) :
     companion object {
         private const val REQUEST_SAVE = 7301
         private const val REQUEST_OPEN = 7302
+        private const val REQUEST_WRITE = 7303
         private const val MAX_BYTES = 50 * 1024 * 1024
     }
 }

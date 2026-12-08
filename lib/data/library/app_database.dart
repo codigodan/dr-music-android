@@ -9,13 +9,14 @@ Future<Database> openAppDatabase() async {
   final dir = await getDatabasesPath();
   return openDatabase(
     p.join(dir, 'dr_music.db'),
-    version: 4,
+    version: 5,
     // v2 (F3): emisoras de radio favoritas y recientes. v3 (F4): letras.
     // v4: correcciones de búsqueda de letra ("Buscar letra" a mano).
     onUpgrade: (db, oldVersion, _) async {
       if (oldVersion < 2) await _createRadio(db);
       if (oldVersion < 3) await _createLyrics(db);
       if (oldVersion < 4) await _createLyricsQueries(db);
+      if (oldVersion < 5) await _createCovers(db);
     },
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
     onCreate: (db, _) async {
@@ -82,6 +83,7 @@ Future<Database> openAppDatabase() async {
       await _createRadio(db);
       await _createLyrics(db);
       await _createLyricsQueries(db);
+      await _createCovers(db);
     },
   );
 }
@@ -100,6 +102,16 @@ Future<void> _createRadio(Database db) => db.execute('''
     favorite INTEGER NOT NULL DEFAULT 0,
     favorite_at INTEGER,
     last_played_at INTEGER
+  )''');
+
+/// v5: carátulas buscadas en internet para la música del celular (path null = no se encontró).
+Future<void> _createCovers(Database db) => db.execute('''
+  CREATE TABLE covers (
+    key TEXT PRIMARY KEY,                  -- id de la canción (local:123)
+    path TEXT,                             -- imagen guardada en el celular
+    source TEXT,                           -- deezer / itunes / youtube
+    fetched_at INTEGER NOT NULL,
+    embedded_at INTEGER                    -- cuándo se guardó dentro del archivo
   )''');
 
 Future<void> _createLyricsQueries(Database db) => db.execute('''

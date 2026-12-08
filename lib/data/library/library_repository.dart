@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/title_parser.dart';
+import '../local/local_music.dart';
 import '../models/track.dart';
 import 'app_database.dart';
 
@@ -172,8 +173,17 @@ class LibraryRepository {
   // ------------------------------------------------------------ música del celular
 
   /// Reemplaza la lista de música del celular (tras leerla de Android).
+  /// Se quitan solo los archivos que la app tiene registrados como descargas (si se
+  /// reinstala la app, sus descargas viejas aparecen como música del celular).
   void setLocalSongs(List<Track> songs) {
-    _local = {for (final t in songs) t.id: t};
+    final downloaded = {
+      for (final t in _songs.values)
+        if (t.localUri != null) Uri.tryParse(t.localUri!)?.pathSegments.lastOrNull,
+    };
+    _local = {
+      for (final t in songs)
+        if (!downloaded.contains(Uri.tryParse(t.localUri ?? '')?.pathSegments.lastOrNull)) t.id: t,
+    };
     _notify();
   }
 
@@ -288,6 +298,25 @@ class LibraryRepository {
   List<Track> get downloadedSongs => _all.where((t) => t.isDownloaded).toList()
     ..sort((a, b) =>
         (_stats[b.id]!.downloadedAt ?? DateTime(0)).compareTo(_stats[a.id]!.downloadedAt ?? DateTime(0)));
+
+  /// Toda tu música para buscar: del celular, descargadas, me gusta y las de tus listas.
+  Future<List<Track>> searchableSongs() async {
+    final out = {for (final t in librarySongs) t.id: t};
+    final rows = await _db.rawQuery('SELECT DISTINCT song_id FROM playlist_items');
+    for (final r in rows) {
+      final id = r['song_id'] as String;
+      final t = _songs[id] ?? _local[id];
+      if (t != null) out.putIfAbsent(id, () => enrich(t));
+    }
+    return out.values.toList();
+  }
+
+  /// Cuándo entró la canción a tu biblioteca (o al celular).
+  DateTime addedAt(Track t) {
+    final s = _stats[t.id];
+    final dates = [s?.created, s?.likedAt, s?.downloadedAt, localMusic.addedAt[t.id]].whereType<DateTime>();
+    return dates.isEmpty ? DateTime(0) : dates.reduce((a, b) => a.isAfter(b) ? a : b);
+  }
 
   int _byArtistTitle(Track a, Track b) {
     final c = normalizeName(a.artist).compareTo(normalizeName(b.artist));
