@@ -25,13 +25,28 @@ Future<void> showQueueSheet(BuildContext context) {
   );
 }
 
-class _QueueList extends ConsumerWidget {
+class _QueueList extends ConsumerStatefulWidget {
   const _QueueList({required this.scroll});
   final ScrollController scroll;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_QueueList> createState() => _QueueListState();
+}
+
+class _QueueListState extends ConsumerState<_QueueList> {
+  /// Sube cada vez que se quita una canción: ninguna fila hereda la clave de la que se deslizó
+  /// (si la misma canción estaba dos veces seguidas, la siguiente recibía su clave y Flutter
+  /// avisaba "A dismissed Dismissible widget is still part of the tree").
+  int _generation = 0;
+
+  /// La fila quitada se oculta hasta que llegue la cola nueva (llega un instante después).
+  ({int index, int length})? _removed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scroll = widget.scroll;
     final queue = ref.watch(queueProvider).value ?? const [];
+    if (_removed != null && _removed!.length != queue.length) _removed = null;
     final index = ref.watch(playbackStateProvider.select((s) => s.value?.queueIndex)) ?? -1;
     final h = ref.read(audioHandlerProvider);
     final upcoming = queue.length - index - 1;
@@ -80,10 +95,11 @@ class _QueueList extends ConsumerWidget {
                   ),
                 );
               }
+              if (i == _removed?.index) return const SizedBox.shrink();
               final t = Track.fromMediaItem(queue[i]);
               final isCurrent = i == index;
               final tile = ListTile(
-                key: ValueKey('q$i${t.id}'),
+                key: ValueKey('q$_generation-$i-${t.id}'),
                 leading: Artwork(track: t, size: 44),
                 title: Text(t.title,
                     maxLines: 1,
@@ -99,7 +115,7 @@ class _QueueList extends ConsumerWidget {
               );
               if (isCurrent) return _withAutoLabel(context, i == autoFrom, tile);
               return _withAutoLabel(context, i == autoFrom, Dismissible(
-                key: ValueKey('d$i${t.id}'),
+                key: ValueKey('d$_generation-$i-${t.id}'),
                 direction: DismissDirection.endToStart,
                 background: Container(
                   alignment: Alignment.centerRight,
@@ -107,7 +123,13 @@ class _QueueList extends ConsumerWidget {
                   color: AppColors.danger.withValues(alpha: .18),
                   child: const Icon(LucideIcons.trash2, color: AppColors.danger),
                 ),
-                onDismissed: (_) => h.removeQueueItemAt(i),
+                onDismissed: (_) {
+                  setState(() {
+                    _generation++;
+                    _removed = (index: i, length: queue.length);
+                  });
+                  h.removeQueueItemAt(i);
+                },
                 child: tile,
               ));
             },

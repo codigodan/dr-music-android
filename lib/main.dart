@@ -13,6 +13,7 @@ import 'app/test_hooks.dart';
 import 'app/theme.dart';
 import 'widgets/app_backdrop.dart';
 import 'core/app_settings.dart';
+import 'core/default_cover.dart';
 import 'data/covers/cover_finder.dart';
 import 'data/genres/genre_finder.dart';
 import 'data/downloads/download_manager.dart';
@@ -39,6 +40,9 @@ import 'dev/autotest_generos.dart';
 import 'dev/autotest_hojas.dart';
 import 'dev/autotest_lang.dart';
 import 'dev/autotest_f5.dart';
+import 'dev/autotest_logo.dart';
+import 'dev/autotest_rapido.dart';
+import 'dev/autotest_release.dart';
 import 'dev/autotest_reco.dart';
 import 'dev/diag_download.dart';
 import 'dev/diag_listing.dart';
@@ -75,6 +79,8 @@ Future<void> main() async {
   if (!autotestEnabled) unawaited(repo.updateIfStale());
 
   final library = await LibraryRepository.open();
+  // El logo como carátula de la notificación cuando la canción no trae la suya.
+  await prepareDefaultCover().catchError((Object e) => debugPrint('carátula por defecto: $e'));
   // Carátulas de la música del celular (las que no traen la suya se buscan en internet).
   await coverFinder.init(library.database, repo);
   coverFinder.enabled = () => prefs.getBool('settings.onlineCovers') ?? true;
@@ -174,6 +180,12 @@ Future<void> main() async {
     unawaited(runLangTest());
   } else if (generosTestEnabled) {
     unawaited(runGenerosTest(library));
+  } else if (releaseTestEnabled) {
+    unawaited(runReleaseTest(handler, repo, library));
+  } else if (logoTestEnabled) {
+    unawaited(runLogoTest(handler, library));
+  } else if (rapidoTestEnabled) {
+    unawaited(runRapidoTest(handler, library));
   } else if (fondoTestEnabled) {
     unawaited(runFondoTest(handler, library));
   } else if (sheetsTestEnabled) {

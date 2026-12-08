@@ -4,6 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app_logo.dart';
+
 import '../app/theme.dart';
 import '../data/covers/cover_finder.dart';
 import '../data/local/local_music.dart';
@@ -35,16 +37,19 @@ class Artwork extends StatelessWidget {
   }
 }
 
-/// Fondo con el degradado del logo y un ícono (sin carátula).
+/// Sin carátula: el logo de DR Music (la nota sobre el degradado azul), o un ícono
+/// sobre el mismo degradado (p. ej. la radio).
 class CoverPlaceholder extends StatelessWidget {
-  const CoverPlaceholder({super.key, required this.size, this.icon = LucideIcons.music});
+  const CoverPlaceholder({super.key, required this.size, this.icon});
   final double size;
-  final IconData icon;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: const BoxDecoration(gradient: AppColors.logoGradient),
-        child: Center(child: Icon(icon, color: Colors.white70, size: size * .4)),
+        child: icon == null
+            ? const CustomPaint(painter: LogoNotePainter(), child: SizedBox.expand())
+            : Center(child: Icon(icon, color: Colors.white70, size: size * .4)),
       );
 }
 

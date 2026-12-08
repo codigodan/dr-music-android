@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../widgets/safe_switcher.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../data/models/track.dart';
@@ -205,7 +206,7 @@ class _Titles extends ConsumerWidget {
           IconButton(
             tooltip: t.liked ? context.l10n.trackUnlike : context.l10n.trackLike,
             iconSize: 28,
-            icon: AnimatedSwitcher(
+            icon: SafeSwitcher(
               duration: AppMotion.normal,
               transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
               child: Icon(

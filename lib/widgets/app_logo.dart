@@ -16,11 +16,14 @@ class AppLogo extends StatelessWidget {
           gradient: AppColors.logoGradient,
           borderRadius: BorderRadius.circular(size * .22),
         ),
-        child: CustomPaint(painter: _NotePainter()),
+        child: const CustomPaint(painter: LogoNotePainter()),
       );
 }
 
-class _NotePainter extends CustomPainter {
+/// La nota del logo, centrada y al 68 % del cuadro (también se usa como carátula por defecto).
+class LogoNotePainter extends CustomPainter {
+  const LogoNotePainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     // Rejilla de 24: la nota ocupa el 68 % y su centro está en (13, 11.5).

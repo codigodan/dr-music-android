@@ -8,26 +8,44 @@ import '../app/theme.dart';
 import '../core/app_settings.dart';
 import '../core/backgrounds.dart';
 import '../player/player_providers.dart';
+import 'safe_switcher.dart';
 
 /// Fondo de toda la app (Ajustes → Fondo), pintado detrás de todas las pantallas:
 /// - "Colores de la carátula": la carátula de la canción que suena, difuminada y oscura,
 ///   cambiando suave con cada canción (como en el escritorio).
 /// - Azul DR, Aurora, Atardecer, Noche violeta: un halo de color arriba sobre el fondo oscuro.
 /// - Negro: todo negro (ahorra batería en pantallas OLED).
-class AppBackdrop extends ConsumerWidget {
+class AppBackdrop extends ConsumerStatefulWidget {
   const AppBackdrop({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppBackdrop> createState() => _AppBackdropState();
+}
+
+class _AppBackdropState extends ConsumerState<AppBackdrop> {
+  /// La última carátula mostrada: sigue en pantalla mientras se prepara la de la canción nueva
+  /// (sin parpadeo del halo al pasar de una canción a otra).
+  ui.Image? _shown;
+
+  @override
+  Widget build(BuildContext context) {
     final choice = NowPlayingBackground.byId(ref.watch(appSettingsProvider.select((s) => s.background)));
     if (choice.id == 'negro') return const ColoredBox(color: Colors.black);
     final colors = choice.colors;
     if (colors != null) return _Halo(colors: colors);
 
     final id = ref.watch(mediaItemProvider.select((m) => m.value?.id));
-    final image = id == null ? null : ref.watch(blurredCoverProvider(id)).value;
+    if (id == null) {
+      _shown = null;
+    } else {
+      final cover = ref.watch(blurredCoverProvider(id));
+      if (!cover.isLoading) _shown = cover.value;
+    }
+    final image = _shown;
     return RepaintBoundary(
-      child: AnimatedSwitcher(
+      // SafeSwitcher: al cambiar rápido de canción, una carátula puede volver mientras aún se
+      // desvanece; con AnimatedSwitcher se repetía la clave y el árbol quedaba roto.
+      child: SafeSwitcher(
         duration: const Duration(milliseconds: 900),
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,

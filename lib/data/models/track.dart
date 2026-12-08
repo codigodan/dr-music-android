@@ -1,5 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 
+import '../../core/default_cover.dart';
 import '../../core/title_parser.dart';
 import '../../l10n/l10n.dart';
 
@@ -109,9 +110,12 @@ class Track {
         album: album,
         genre: genre,
         duration: duration,
-        artUri: artUri != null
+        artUri: artUri != null && artUri!.isNotEmpty
             ? (artUri!.startsWith('/') ? Uri.file(artUri!) : Uri.parse(artUri!))
-            : (isYoutube ? Uri.parse(thumbnail) : null),
+            : isYoutube
+            ? Uri.parse(thumbnail)
+            // Sin carátula (todavía): el logo en la notificación y la pantalla de bloqueo.
+            : (defaultCoverPath == null ? null : Uri.file(defaultCoverPath!)),
         extras: {
           'liked': liked,
           'label': ?label,
@@ -130,6 +134,14 @@ class Track {
         label: m.extras?['label'] as String?,
         localUri: m.extras?['localUri'] as String?,
         liked: m.extras?['liked'] == true,
-        artUri: m.artUri == null ? null : (m.artUri!.isScheme('file') ? m.artUri!.toFilePath() : m.artUri.toString()),
+        artUri: _artPathOf(m.artUri),
       );
+
+  /// La carátula por defecto solo es para la notificación: en la app sigue la búsqueda normal.
+  static String? _artPathOf(Uri? uri) {
+    if (uri == null) return null;
+    if (!uri.isScheme('file')) return uri.toString();
+    final path = uri.toFilePath();
+    return path == defaultCoverPath ? null : path;
+  }
 }

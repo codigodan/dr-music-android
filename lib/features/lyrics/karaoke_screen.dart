@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../widgets/safe_switcher.dart';
 import '../../app/theme.dart';
 import '../../data/lyrics/lyrics.dart';
 import '../../data/models/track.dart';
@@ -326,7 +327,7 @@ class _KaraokeLinesState extends ConsumerState<_KaraokeLines>
               child: dots == null ? null : _Dots(left: dots),
             ),
             const SizedBox(height: 12),
-            AnimatedSwitcher(
+            SafeSwitcher(
               duration: const Duration(milliseconds: 260),
               transitionBuilder: (child, a) => FadeTransition(
                 opacity: a,
@@ -343,7 +344,7 @@ class _KaraokeLinesState extends ConsumerState<_KaraokeLines>
               ),
             ),
             SizedBox(height: big * .6),
-            AnimatedSwitcher(
+            SafeSwitcher(
               duration: const Duration(milliseconds: 260),
               child: Text(
                 next?.text ?? '',
