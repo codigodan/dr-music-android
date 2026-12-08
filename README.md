@@ -1,89 +1,91 @@
-# DR Music Free para Android
+<div align="center">
+
+<img src="docs/img/logo.png" alt="Logo de DR Music Free" width="160">
+
+# DR Music Free
+
+**Tu música de YouTube, tu música del celular y la radio del mundo, en una sola app.**
+Gratis, sin anuncios y de código abierto.
 
 **Español** · [English](README.en.md)
 
-Reproductor de música **gratis y de código abierto** para Android. Es la versión móvil de
-DR Music Free para escritorio, hecha en Flutter. Busca y reproduce música de YouTube
-directamente desde el celular con [yt-dlp](https://github.com/yt-dlp/yt-dlp), sin servidor y sin
-anuncios.
+[![Versión](https://img.shields.io/github/v/release/codigodan/dr-music-android?label=versi%C3%B3n&color=1B6FB5)](https://github.com/codigodan/dr-music-android/releases/latest) [![Descargas](https://img.shields.io/github/downloads/codigodan/dr-music-android/total?label=descargas&color=4DBCF8)](https://github.com/codigodan/dr-music-android/releases) [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-green)](LICENSE) [![Android 7+](https://img.shields.io/badge/Android-7%2B-3DDC84?logo=android&logoColor=white)](#-instalación-en-3-pasos)
 
-> **Estado:** en desarrollo (fase 5 de 5). F1, F2, F3 y F4 terminadas.
+<br>
 
-La app está en **español, inglés y portugués**: usa el idioma del celular (español si el tuyo no
-está) y se puede cambiar en Ajustes → Idioma.
+<a href="https://github.com/codigodan/dr-music-android/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Descargar%20APK-%C3%BAltima%20versi%C3%B3n-1B6FB5?style=for-the-badge&logo=android&logoColor=white" alt="⬇️ Descargar APK" height="56"></a>
 
-## Funciones
+<sub>Archivo <code>DR-Music-Free-vX.Y.Z.apk</code> · No está en Play Store · Gratis para siempre</sub>
 
-| Fase | Funciones | Estado |
-|---|---|---|
-| F1 | Buscar y reproducir desde YouTube con yt-dlp, música en segundo plano, controles en la notificación y en la pantalla de bloqueo, botón "Actualizar YouTube (yt-dlp)" y guía de batería para Xiaomi/HyperOS | Lista |
-| F2 | Favoritas, listas de reproducción, descargas (M4A/AAC, u Opus si no hay M4A), biblioteca, historial y mixes automáticos | Lista |
-| F3 | Música local del celular y radio en vivo ([Radio Browser](https://www.radio-browser.info)): países por continente, "Sorpréndeme" y géneros de todo el mundo | Lista |
-| F4 | Letras sincronizadas ([LRCLIB](https://lrclib.net)) que se guardan para verlas sin internet, ajuste de sincronía, "Buscar letra" a mano (corrigiendo título y artista) y modo karaoke a pantalla completa | Lista |
-| Extras | Búsqueda con pestañas (canciones, artistas, listas y álbumes) y scroll infinito; reproducción automática, "Iniciar radio" y "Para ti" sin repetir lo escuchado; temporizador para dormir; copia de seguridad en un archivo; aviso de nuevas versiones | Lista |
-| F5 | Diseño final, globo interactivo de la radio (tocar un lugar y oír sus emisoras), bienvenida con nombre, fondo para toda la app, carátulas para la música del celular, buscar en tu música y filtrar la biblioteca por género y orden, géneros automáticos y mixes por género, idiomas (español, inglés y portugués), APK firmado, página web y publicación | En curso |
+</div>
 
-## Plan de la F5 (publicación)
+---
 
-En este orden:
+## 📱 Capturas
 
-1. **Repositorio público en GitHub** en la organización
-   [codigodan](https://github.com/codigodan) (`codigodan/dr-music-android`), con el código,
-   el README y la licencia GPL-3.0. Autor de los commits: "Código Dan"
-   <codigodan@users.noreply.github.com>. La app ya apunta ahí para buscar actualizaciones.
-2. **GitHub Actions** que compila y firma el APK de release. El certificado de la llave de firma
-   lleva solo "Código Dan" (CN=Código Dan, sin datos personales); la llave y sus contraseñas van
-   en los secretos del repositorio, nunca en el código.
-3. **Primer Release** con el APK `DR-Music-Free-vX.Y.Z.apk` y sus novedades. La app ya revisa
-   GitHub Releases una vez al día y avisa "Hay una nueva versión".
-4. **Página web en Cloudflare Pages** (gratis, dominio `.pages.dev`, sin anuncios): colores de la
-   app, capturas, video o GIF del karaoke, lista de funciones, botón grande "Descargar APK" a la
-   última versión, guía para instalar un APK en Android y en Xiaomi/HyperOS, aviso legal, enlaces
-   al código y a facebook.com/codigodan, y la firma "Hecho con ❤️ por Código Dan".
-5. **Publicación en Código Dan.**
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="docs/img/01-inicio.jpg" width="230" alt="Inicio"><br><sub>Inicio</sub></td>
+    <td align="center"><img src="docs/img/02-reproduciendo-volver.jpg" width="230" alt="Reproduciendo"><br><sub>Reproduciendo</sub></td>
+    <td align="center"><img src="docs/img/03-reproduciendo-rels-b.jpg" width="230" alt="Reproduciendo: Rels B"><br><sub>Reproduciendo: Rels B</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/04-reproduciendo-like-a-stone.jpg" width="230" alt="Reproduciendo: Audioslave"><br><sub>Reproduciendo: Audioslave</sub></td>
+    <td align="center"><img src="docs/img/05-letra.jpg" width="230" alt="Letra sincronizada"><br><sub>Letra sincronizada</sub></td>
+    <td align="center"><img src="docs/img/06-buscar.jpg" width="230" alt="Buscar en YouTube y en tu música"><br><sub>Buscar en YouTube y en tu música</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/07-biblioteca.jpg" width="230" alt="Biblioteca"><br><sub>Biblioteca</sub></td>
+    <td align="center"><img src="docs/img/08-radio.jpg" width="230" alt="Radio en vivo"><br><sub>Radio en vivo</sub></td>
+    <td align="center"><img src="docs/img/09-radio-en-vivo.jpg" width="230" alt="Escuchando radio"><br><sub>Escuchando radio</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/10-globo.jpg" width="230" alt="Globo de radios"><br><sub>Globo de radios</sub></td>
+    <td align="center"><img src="docs/img/11-explorar-el-mundo.jpg" width="230" alt="Explorar el mundo"><br><sub>Explorar el mundo</sub></td>
+    <td align="center"><img src="docs/img/12-fondos.jpg" width="230" alt="Fondos"><br><sub>Fondos</sub></td>
+  </tr>
+</table>
+</div>
 
-Donaciones voluntarias y discretas: botón "Invítame un café ☕" en la página y en
-Ajustes → Acerca de, con Ko-fi y una llave Bre-B tipo alias. La app es y seguirá siendo gratis.
+## ✨ Funciones
 
-## Para la 1.1
+- 🔎 **Busca y escucha YouTube** sin anuncios: canciones, artistas, listas y álbumes, con scroll infinito.
+- 🌙 **Sigue sonando con la pantalla apagada**, con controles en la notificación y en la pantalla de bloqueo.
+- ⬇️ **Descarga en M4A** (AAC, compatible con carros y reproductores viejos) con título, artista y carátula.
+- 📂 **Tu música del celular** junto a la de YouTube, con carátulas y géneros que se buscan solos.
+- ❤️ **Me gusta, listas de reproducción, historial** y mixes automáticos por género.
+- 🎤 **Letras sincronizadas** que se guardan para verlas sin internet, y **modo karaoke** a pantalla completa.
+- 📻 **Radio en vivo de todo el mundo**: un globo para tocar cualquier lugar y oír sus emisoras, géneros y "Sorpréndeme".
+- ✨ **"Para ti" y reproducción automática**: cuando se acaba tu lista sigue con música parecida, sin repetir lo que ya escuchaste.
+- 😴 **Temporizador para dormir**, que baja el volumen poco a poco.
+- 💾 **Copia de seguridad** de tus listas y favoritas en un archivo.
+- 🌎 **Español, inglés y portugués**, y fondos de pantalla a tu gusto.
+- 🔔 **Te avisa cuando hay una versión nueva.**
 
-Las funciones de la versión 1.0 están cerradas. Las ideas nuevas se anotan aquí y llegan
-después del primer lanzamiento:
+## 📥 Instalación en 3 pasos
 
-- (Por ahora vacía.)
+1. **Descarga** el APK desde el botón [⬇️ Descargar APK](https://github.com/codigodan/dr-music-android/releases/latest)
+   (en la página, toca `DR-Music-Free-vX.Y.Z.apk`).
+2. **Ábrelo** desde la notificación de descarga o desde la app *Archivos*. Si Android pregunta,
+   permite **"Instalar apps desconocidas"** para tu navegador o para *Archivos*.
+3. **Toca "Instalar"** y abre DR Music. Para actualizar, instala la versión nueva encima:
+   no pierdes tu música, tus listas ni tus favoritas.
 
-## Instalación
+### Xiaomi, Redmi y POCO (HyperOS / MIUI)
 
-El APK se publica en la sección **Releases** de este repositorio (no está en Play Store).
-Descarga `DR-Music-Free-vX.Y.Z.apk`, ábrelo en el celular y permite la instalación desde
-esa fuente cuando Android lo pida.
+Estos celulares cierran las apps en segundo plano, y la música se puede cortar con la pantalla
+apagada. La primera vez que suena algo, DR Music te ofrece una guía que te lleva a cada ajuste:
 
-## Compilar desde el código
+1. Al instalar, si aparece un aviso de seguridad o de "app no verificada", toca
+   **"Instalar de todos modos"** (la app no está en Play Store, por eso sale el aviso).
+2. *Ajustes → Apps → DR Music → Ahorro de batería* → **Sin restricciones**.
+3. *Ajustes → Apps → DR Music* → activa **Inicio automático**.
+4. Opcional: en las apps recientes, mantén presionada DR Music y toca el **candado** 🔒.
 
-Requisitos: Flutter estable (3.50 o superior), Android SDK y JDK 17 o superior.
+La guía también está dentro de la app, en *Ajustes → Que la música no se corte*.
 
-```bash
-flutter pub get
-flutter run            # en un celular conectado por USB
-flutter build apk      # APK de prueba
-```
-
-Las traducciones están en `lib/l10n/app_es.arb` (principal), `app_en.arb` y `app_pt.arb`.
-
-## Tecnologías
-
-- [Flutter](https://flutter.dev): interfaz.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) dentro de la app mediante
-  [youtubedl-android](https://github.com/yausername/youtubedl-android) (incluye Python y QuickJS).
-  Se puede actualizar desde Ajustes con "Actualizar YouTube (yt-dlp)".
-- [just_audio](https://pub.dev/packages/just_audio) y [audio_service](https://pub.dev/packages/audio_service):
-  reproducción en segundo plano.
-- [Riverpod](https://riverpod.dev): estado de la app.
-- [LRCLIB](https://lrclib.net): letras. [Radio Browser](https://www.radio-browser.info): emisoras de radio.
-  [Deezer](https://developers.deezer.com/api) e [iTunes Search](https://performance-partners.apple.com/search-api):
-  carátulas para la música que no trae la suya y el género de cada canción (sin claves).
-
-## Aviso legal
+## ⚖️ Aviso legal
 
 **DR Music Free es un proyecto personal y educativo, sin fines de lucro.** No tiene anuncios,
 no cobra nada y no recoge datos de los usuarios.
@@ -97,9 +99,78 @@ no cobra nada y no recoge datos de los usuarios.
 - Solo trabaja con YouTube, con la música local del celular y con emisoras de radio públicas
   (Radio Browser). No descarga de otros servicios de streaming.
 
-## Licencia
+## 💙 Código Dan
+
+Hecho con ❤️ por **Código Dan**.
+
+[![Facebook](https://img.shields.io/badge/Facebook-Código%20Dan-1877F2?logo=facebook&logoColor=white)](https://facebook.com/codigodan)
+[![GitHub](https://img.shields.io/badge/GitHub-codigodan-181717?logo=github&logoColor=white)](https://github.com/codigodan)
+
+¿Encontraste un error o tienes una idea? Escríbela en [Issues](https://github.com/codigodan/dr-music-android/issues).
+
+---
+
+<details>
+<summary><b>👩‍💻 Para desarrolladores: cómo está hecho el código</b></summary>
+
+<br>
+
+DR Music Free para Android es la versión móvil de DR Music Free para escritorio, hecha en
+[Flutter](https://flutter.dev). Todo corre en el celular: no hay servidor.
+
+### Cómo funciona
+
+- **YouTube:** [yt-dlp](https://github.com/yt-dlp/yt-dlp) corre dentro de la app gracias a
+  [youtubedl-android](https://github.com/yausername/youtubedl-android), que trae Python y QuickJS.
+  La app actualiza yt-dlp sola (máximo una vez al día) y también desde *Ajustes → Actualizar YouTube (yt-dlp)*.
+  El puente con Kotlin está en `android/app/src/main/kotlin/com/drmusic/free/YtDlpBridge.kt`.
+- **Reproducción:** [just_audio](https://pub.dev/packages/just_audio) +
+  [audio_service](https://pub.dev/packages/audio_service) (notificación, pantalla de bloqueo,
+  segundo plano). La cola, la precarga de la siguiente canción y el historial están en `lib/player/dr_audio_handler.dart`.
+- **Descargas:** M4A (AAC) o Opus si no hay M4A, con etiquetas y carátula mediante FFmpeg;
+  se guardan en *Música/DR Music Free*.
+- **Datos:** base de datos SQLite (sqflite) con canciones, listas, letras, carátulas y géneros.
+- **Servicios sin claves:** [LRCLIB](https://lrclib.net) (letras), [Radio Browser](https://www.radio-browser.info)
+  (emisoras), [Deezer](https://developers.deezer.com/api) e
+  [iTunes Search](https://performance-partners.apple.com/search-api) (carátulas y géneros).
+
+### Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| `lib/app` | Arranque, rutas (go_router), tema y pantalla de inicio |
+| `lib/core` | Ajustes, formatos, fondos, datos de la app |
+| `lib/data` | Repositorios: YouTube, biblioteca, descargas, letras, radio, carátulas, géneros, recomendaciones, copia de seguridad y actualizaciones |
+| `lib/player` | El reproductor (audio_service) y sus providers de [Riverpod](https://riverpod.dev) |
+| `lib/features` | Pantallas: inicio, buscar, biblioteca, reproduciendo, letras y karaoke, radio y globo, ajustes |
+| `lib/widgets` | Piezas compartidas: carátulas, mini reproductor, filas de canción, hojas |
+| `lib/l10n` | Traducciones: `app_es.arb` (principal), `app_en.arb`, `app_pt.arb` |
+| `lib/dev` | Pruebas automáticas en el celular (solo con `--dart-define=DIAG=...`) |
+| `android/` | Código nativo en Kotlin: yt-dlp, archivos, carátulas y servicio de descargas |
+| `tool/` | Scripts para generar íconos y el mapa del globo |
+
+### Compilar
+
+Requisitos: Flutter estable (3.50 o superior), Android SDK y JDK 17 o superior.
+
+```bash
+flutter pub get
+flutter run                 # en un celular conectado por USB
+flutter build apk --release # APK final (solo arm64-v8a)
+```
+
+</details>
+
+## 📄 Licencia
 
 © 2026 Código Dan. Distribuido bajo la licencia
 [GNU General Public License v3.0](LICENSE) (GPL-3.0), porque usa youtubedl-android, que es GPL-3.0.
 Puedes usar, estudiar, modificar y compartir este programa, siempre que las versiones que
 distribuyas sigan siendo GPL-3.0 e incluyan su código fuente.
+
+## ☕ Apoya el proyecto
+
+DR Music Free **es y seguirá siendo gratis**, sin anuncios y sin funciones de pago. Si te gusta y
+quieres apoyar su desarrollo, puedes invitarme un café. Es totalmente voluntario. 💙
+
+<a href="https://ko-fi.com/codigodan"><img src="https://img.shields.io/badge/Ko--fi-Inv%C3%ADtame%20un%20caf%C3%A9-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi" height="44"></a>

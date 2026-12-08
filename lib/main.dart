@@ -40,6 +40,7 @@ import 'dev/autotest_generos.dart';
 import 'dev/autotest_hojas.dart';
 import 'dev/autotest_lang.dart';
 import 'dev/autotest_f5.dart';
+import 'dev/autotest_capturas.dart';
 import 'dev/autotest_logo.dart';
 import 'dev/autotest_rapido.dart';
 import 'dev/autotest_release.dart';
@@ -180,6 +181,8 @@ Future<void> main() async {
     unawaited(runLangTest());
   } else if (generosTestEnabled) {
     unawaited(runGenerosTest(library));
+  } else if (capturasTestEnabled) {
+    unawaited(runCapturasTest(handler, repo));
   } else if (releaseTestEnabled) {
     unawaited(runReleaseTest(handler, repo, library));
   } else if (logoTestEnabled) {

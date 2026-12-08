@@ -75,6 +75,9 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   DateTime? _sessionStart;
   Duration _sessionMax = Duration.zero;
   bool _sessionOffline = false;
+
+  /// Solo para las pruebas automáticas (capturas): lo que suene no entra al historial.
+  bool recordHistory = true;
   // Las peticiones de audio pasan por el proxy local de just_audio (cliente HTTP
   // de Dart). Medido en el Redmi: sin proxy, ~1 de cada 4 arranques se quedaba
   // ~8 s esperando una conexión reutilizada ya cerrada; con proxy, 10 de 10 en < 2,1 s.
@@ -577,7 +580,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     final start = _sessionStart;
     _sessionTrack = null;
     _sessionStart = null;
-    if (t == null || start == null) return;
+    if (t == null || start == null || !recordHistory) return;
     final listened = reason == 'ended' && t.duration != null ? t.duration! : _sessionMax;
     unawaited(_library
         .recordPlay(t, startedAt: start, listened: listened, endReason: reason, offline: _sessionOffline)

@@ -23,8 +23,9 @@ String? get githubRepo => _repoForTests.isNotEmpty ? _repoForTests : _githubRepo
 
 String? get repoUrl => githubRepo == null ? null : 'https://github.com/$githubRepo';
 
-/// Donaciones voluntarias (F5). Mientras ambos sean null no se muestra el botón "Invítame un café".
-const String? koFiUrl = null;
+/// Donaciones voluntarias: botón "Invítame un café" en Acerca de (se oculta si ambos son null).
+// ignore: unnecessary_nullable_for_final_variable_declarations
+const String? koFiUrl = 'https://ko-fi.com/codigodan';
 
 /// Llave Bre-B tipo alias (nunca el número de celular).
 const String? breBKey = null;
