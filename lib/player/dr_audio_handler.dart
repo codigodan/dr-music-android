@@ -18,9 +18,12 @@ import '../l10n/l10n.dart';
 
 /// Canción que se está preparando (resolviendo su enlace con yt-dlp).
 class Preparing {
-  Preparing(this.track, this.since);
+  Preparing(this.track, this.since, {this.updatingEngine = false});
   final Track track;
   final DateTime since;
+
+  /// Falló el motor de YouTube y se está actualizando yt-dlp para reintentar.
+  final bool updatingEngine;
 }
 
 /// Temporizador para dormir: a una hora o al terminar la canción.
@@ -111,6 +114,9 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   int _loadToken = 0;
   bool _wantPlay = false;
   bool _retried = false;
+
+  /// Ya se actualizó yt-dlp y se reintentó esta canción (una sola vez por canción).
+  bool _engineRetried = false;
   final _rng = Random();
 
   // ---------------------------------------------------------------- temporizador para dormir
@@ -488,6 +494,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     _stationIndex = -1;
     _index = i;
     _retried = false;
+    _engineRetried = false;
     final t = _tracks[i] = _library.enrich(_tracks[i]);
     // Carátula del archivo (música del celular) para la notificación y la pantalla de bloqueo.
     if (t.isLocal && t.artUri == null) {
@@ -535,6 +542,11 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       _startedOk(t, token, sw, source, offline: false);
     } catch (e) {
       if (token != _loadToken) return;
+      // El motor de YouTube (yt-dlp) quedó viejo: se actualiza y se reintenta una vez.
+      if (!_engineRetried && YoutubeRepository.isEngineError(e)) {
+        debugPrint('DRTIME error del motor ${t.id}: $e');
+        return _retryAfterEngineUpdate(t, token, sw, startAt: startAt);
+      }
       // Un enlace guardado puede haber caducado: se pide uno nuevo una vez.
       if (!_retried) {
         _retried = true;
@@ -547,6 +559,20 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       errors.add(l10n.playerPlayError(t.title, '$e'));
       debugPrint('DRTIME error ${t.id}: $e');
     }
+  }
+
+  /// Muestra "Actualizando motor de YouTube…", actualiza yt-dlp (o espera la actualización en
+  /// curso) y vuelve a pedir el audio. Si vuelve a fallar se muestra el error de siempre.
+  Future<void> _retryAfterEngineUpdate(Track t, int token, Stopwatch sw, {Duration? startAt}) async {
+    _engineRetried = true;
+    _retried = true; // el enlace se pide de nuevo de todas formas
+    preparing.add(Preparing(t, DateTime.now(), updatingEngine: true));
+    _broadcast();
+    await _repo.updateForRetry();
+    if (token != _loadToken) return;
+    preparing.add(Preparing(t, DateTime.now()));
+    _broadcast();
+    return _loadAndPlay(t, token, sw, startAt: startAt);
   }
 
   /// Una canción del celular que ya no está (se borró o se movió).
@@ -810,6 +836,12 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     final t = current;
     if (t == null || preparing.value != null) return;
     debugPrint('DRTIME error durante la reproducción ${t.id}: $e');
+    if (t.isYoutube && _library.localUri(t.id) == null && !_engineRetried && YoutubeRepository.isEngineError(e)) {
+      final pos = _player.position;
+      final token = ++_loadToken;
+      unawaited(_retryAfterEngineUpdate(t, token, Stopwatch()..start(), startAt: pos));
+      return;
+    }
     if (_retried) {
       errors.add(l10n.playerInterrupted(t.title));
       return;

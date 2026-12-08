@@ -6,9 +6,8 @@
 // release: en el celular con una copia aparte (DRMUSIC_ID_SUFFIX=.prueba) y en GitHub Actions en
 // un emulador (ver .github/workflows/apk.yml).
 //
-// Con --dart-define=RELEASE_CI=true solo prueba lo que funciona desde los servidores de GitHub
-// (yt-dlp, búsqueda, artistas, álbumes, listas, relacionados y actualizar yt-dlp): YouTube suele
-// pedir "confirma que no eres un bot" al reproducir desde un centro de datos.
+// Con --dart-define=RELEASE_CI=true (GitHub Actions) no se reproduce ni se descarga con el
+// reproductor, pero sí se EXTRAE un audio real: yt-dlp da el enlace y se bajan sus primeros bytes.
 //
 // Nada entra al historial ni a la biblioteca: lo que suena queda en pausa antes de 3 s, la
 // descarga se borra al terminar y no se toca la base de datos.
@@ -93,6 +92,50 @@ Future<void> runReleaseTest(
     }
   }
 
+  // --- Con NO_AUTO_UPDATE: reproducir con el yt-dlp viejo que trae el APK. Si falla, la app
+  // debe mostrar "Actualizando motor de YouTube…", actualizar yt-dlp y reintentar sola.
+  if (const bool.fromEnvironment('NO_AUTO_UPDATE')) {
+    await step('motor viejo', () async {
+      _log('yt-dlp del APK: ${await repo.ytdlp.version()}');
+      final song = (await repo.search('nirvana come as you are')).first;
+      var updating = false;
+      final sub = h.preparing.listen((p) {
+        if (p?.updatingEngine ?? false) {
+          updating = true;
+          _log('se muestra "Actualizando motor de YouTube…"');
+        }
+      });
+      sw.reset();
+      unawaited(h.playTracks([song], 0));
+      final ok = await sounds(const Duration(seconds: 150));
+      await h.pause();
+      await sub.cancel();
+      check(ok, 'con el yt-dlp del APK suena "${song.title}" '
+          '(${updating ? 'actualizó yt-dlp y reintentó' : 'sin necesidad de actualizar'}; ahora ${await repo.ytdlp.version()})');
+    });
+    _log('FIN fallas=$fails');
+    await h.stop();
+    return;
+  }
+
+  // --- Actualización automática de yt-dlp en el primer arranque tras instalar (main.dart).
+  await step('actualización automática', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final app = await SystemChannel.appVersion();
+    final end = DateTime.now().add(const Duration(seconds: 120));
+    while (prefs.getString('ytdlp.updatedForApp') != app && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await prefs.reload();
+    }
+    check(prefs.getInt('ytdlp.lastAttempt') != null && prefs.getString('ytdlp.updatedForApp') == app,
+        'yt-dlp se actualizó solo al abrir la app $app por primera vez (${repo.status.value.version})');
+  });
+  await step('una sola actualización a la vez', () async {
+    final a = repo.updateYtDlp(), b = repo.updateYtDlp();
+    check(identical(a, b), 'dos pedidos de actualizar comparten la misma actualización');
+    await a;
+  });
+
   // --- yt-dlp: la primera llamada descomprime Python y yt-dlp (lo que se rompió en la 1.0.0).
   await step('yt-dlp', () async {
     final v = await repo.ytdlp.version();
@@ -139,6 +182,29 @@ Future<void> runReleaseTest(
     await step('reproducción automática', () async {
       final r = await recommender.similarTo(first, max: 10);
       check(r.isNotEmpty, 'música parecida para la reproducción automática: ${r.length}');
+    });
+  }
+
+  if (results.isNotEmpty) {
+    await step('extraer audio', () async {
+      // Lo que hace el reproductor: yt-dlp da el enlace del audio y se piden sus primeros bytes.
+      final (stream, _) = await repo.resolve(results.first.id);
+      final http = HttpClient();
+      try {
+        final req = await http.getUrl(Uri.parse(stream.url));
+        stream.headers.forEach(req.headers.set);
+        req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-65535');
+        final res = await req.close().timeout(const Duration(seconds: 30));
+        var bytes = 0;
+        await for (final chunk in res.timeout(const Duration(seconds: 30))) {
+          bytes += chunk.length;
+          if (bytes >= 65536) break;
+        }
+        check((res.statusCode == 200 || res.statusCode == 206) && bytes > 10000,
+            'extraer audio de "${results.first.title}": ${stream.ext}/${stream.codec}, HTTP ${res.statusCode}, $bytes bytes');
+      } finally {
+        http.close(force: true);
+      }
     });
   }
 

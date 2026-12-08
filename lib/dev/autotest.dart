@@ -46,7 +46,7 @@ Future<void> runAutotest(DrAudioHandler h, YoutubeRepository repo, SharedPrefere
   await _capture('inicio', waitMs: 3000);
 
   final sw = Stopwatch()..start();
-  await repo.updateIfStale();
+  await repo.autoUpdate();
   _log('yt-dlp: ${repo.status.value.version} (${repo.status.value.lastResult}) en ${sw.elapsedMilliseconds} ms');
 
   // Búsqueda desde la interfaz (la pantalla también precarga el 1.er resultado).

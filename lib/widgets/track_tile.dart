@@ -153,6 +153,7 @@ class _DownloadBadge extends StatelessWidget {
       DownloadStatus.queued => (context.l10n.trackQueued, AppColors.textFaint),
       DownloadStatus.downloading => (progress > 0 ? '$progress %' : context.l10n.trackPreparing, AppColors.accent),
       DownloadStatus.processing => (context.l10n.trackSaving, AppColors.accent),
+      DownloadStatus.updatingEngine => (context.l10n.trackUpdatingEngine, AppColors.accent),
       DownloadStatus.failed => (context.l10n.trackDownloadError, AppColors.danger),
     };
     return Row(

@@ -31,6 +31,11 @@ class YtDlpException implements Exception {
   bool get isUnavailable =>
       message.contains('Video unavailable') || message.contains('Private video') || message.contains('removed');
 
+  /// Error del motor (extracción, 403, "confirma que no eres un bot"...): suele arreglarse
+  /// actualizando yt-dlp. No lo son la falta de internet ni un video borrado o privado.
+  bool get isEngine =>
+      message.contains('403') || message.contains('Sign in') || (!isNetwork && !isUnavailable);
+
   /// Mensaje para mostrar en la app.
   @override
   String toString() {

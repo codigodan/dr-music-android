@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../system/system_channel.dart';
 import '../../core/title_parser.dart';
 import '../../l10n/l10n.dart';
 import '../models/track.dart';
@@ -73,6 +74,16 @@ class YoutubeRepository {
   static const _kLastCheck = 'ytdlp.lastCheck';
   static const _kLastResult = 'ytdlp.lastResult';
 
+  /// Último intento de actualizar (salga bien o no; para el máximo de 1 vez cada 24 h).
+  static const _kLastAttempt = 'ytdlp.lastAttempt';
+
+  /// Versión de la app con la que se actualizó yt-dlp por última vez. Al instalar o actualizar
+  /// la app vuelve el yt-dlp que trae el APK, que suele estar viejo: se actualiza enseguida.
+  static const _kUpdatedForApp = 'ytdlp.updatedForApp';
+
+  /// Fin de la última actualización hecha para reintentar (no se repite enseguida).
+  DateTime? _lastRetryUpdate;
+
   Future<void> init() async {
     final dir = await getApplicationCacheDirectory();
     _cacheFile = File('${dir.path}/streams.json');
@@ -105,16 +116,51 @@ class YoutubeRepository {
     );
   }
 
-  /// Actualiza yt-dlp si no se ha comprobado en las últimas 24 h.
-  /// El yt-dlp que viene dentro del APK envejece rápido y YouTube lo rechaza.
-  Future<void> updateIfStale() async {
-    final last = status.value.lastCheck;
-    if (last != null && DateTime.now().difference(last) < const Duration(hours: 24)) return;
+  /// Al abrir la app, en segundo plano y sin avisar: actualiza yt-dlp como mucho una vez cada
+  /// 24 h, y siempre en el primer arranque después de instalar o actualizar la app.
+  /// Nunca lanza errores (sin internet se intenta en el próximo arranque).
+  Future<void> autoUpdate() async {
     try {
+      final app = await SystemChannel.appVersion();
+      final newApp = _prefs.getString(_kUpdatedForApp) != app;
+      final last = _prefs.getInt(_kLastAttempt);
+      final recent = last != null &&
+          DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(last)) < const Duration(hours: 24);
+      if (!newApp && recent) return;
+      debugPrint('DRYT actualización automática de yt-dlp (${newApp ? 'app $app nueva' : 'pasaron 24 h'})');
       await updateYtDlp();
-    } catch (_) {
-      // Sin conexión: se intentará en el próximo arranque.
+      if (_prefs.getString(_kLastResult)?.startsWith('ERROR') ?? false) return;
+      await _prefs.setString(_kUpdatedForApp, app);
+    } catch (e) {
+      debugPrint('DRYT actualización automática falló: $e');
     }
+  }
+
+  /// [e] viene del motor de YouTube y suele arreglarse actualizando yt-dlp: error de extracción
+  /// o 403 de yt-dlp, o "Source error"/403 del reproductor con un enlace de YouTube.
+  static bool isEngineError(Object e) {
+    if (e is YtDlpException) return e.isEngine;
+    final s = '$e';
+    return s.contains('403') || s.contains('Source error') || s.contains('Response code');
+  }
+
+  /// Para el reintento automático tras un error del motor: actualiza yt-dlp (o espera la
+  /// actualización que ya esté en curso) y olvida los enlaces guardados. Si se acaba de
+  /// actualizar por lo mismo (hace menos de 5 min) no se repite. Nunca lanza errores.
+  Future<void> updateForRetry() async {
+    final last = _lastRetryUpdate;
+    if (_updating == null && last != null && DateTime.now().difference(last) < const Duration(minutes: 5)) {
+      clearStreams();
+      return;
+    }
+    try {
+      debugPrint('DRYT error del motor: se actualiza yt-dlp para reintentar');
+      await updateYtDlp();
+    } catch (e) {
+      debugPrint('DRYT no se pudo actualizar para reintentar: $e');
+    }
+    _lastRetryUpdate = DateTime.now();
+    clearStreams();
   }
 
   /// Texto del último resultado guardado ("DONE|2026.12.06"). Los guardados como texto por
@@ -131,8 +177,10 @@ class YoutubeRepository {
 
   /// Botón "Actualizar YouTube (yt-dlp)".
   Future<String> updateYtDlp() {
+    // Una sola actualización a la vez: quien llegue mientras corre espera la misma.
     return _updating ??= () async {
       _setStatus(updating: true);
+      await _prefs.setInt(_kLastAttempt, DateTime.now().millisecondsSinceEpoch);
       try {
         final r = await _yt.update();
         final now = DateTime.now();

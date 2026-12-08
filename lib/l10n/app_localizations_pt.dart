@@ -1744,6 +1744,9 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get trackUpdatingEngine => 'Atualizando o motor do YouTube…';
+
+  @override
   String get trackQueued => 'Na fila';
 
   @override

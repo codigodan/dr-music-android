@@ -480,6 +480,7 @@
   "trackPlayNextDone": "Will play after the current song",
   "trackPreparing": "Preparing",
   "trackPreparingAudio": "Preparing audio… {seconds} s",
+  "trackUpdatingEngine": "Updating YouTube engine…",
   "trackQueued": "Queued",
   "trackRemoveFromPlaylist": "Remove from this playlist",
   "trackRetryDownload": "Retry download",

@@ -9,7 +9,8 @@ import '../library/library_repository.dart';
 import '../models/track.dart';
 import '../youtube/ytdlp.dart';
 
-enum DownloadStatus { queued, downloading, processing, failed }
+/// [updatingEngine]: yt-dlp falló y se está actualizando para reintentar la descarga una vez.
+enum DownloadStatus { queued, downloading, processing, updatingEngine, failed }
 
 class DownloadTask {
   DownloadTask(this.track);
@@ -25,7 +26,8 @@ class DownloadTask {
 /// Mientras hay descargas se muestra una notificación (servicio en primer plano)
 /// para que HyperOS no corte la descarga con la app en segundo plano.
 class DownloadManager extends ChangeNotifier {
-  DownloadManager(this._yt, this._library, this._prefs, [this._priority]) {
+  /// [updateEngine]: actualiza yt-dlp tras un error del motor (YoutubeRepository.updateForRetry).
+  DownloadManager(this._yt, this._library, this._prefs, [this._priority, this._updateEngine]) {
     _sub = _yt.downloadProgress.listen(_onProgress);
     // Mientras se prepara una canción pedida, no arrancan descargas nuevas.
     _priority?.addListener(() {
@@ -43,6 +45,7 @@ class DownloadManager extends ChangeNotifier {
 
   final YtDlp _yt;
   final ValueListenable<int>? _priority;
+  final Future<void> Function()? _updateEngine;
   final LibraryRepository _library;
   final SharedPreferences _prefs;
   late final StreamSubscription<DownloadProgress> _sub;
@@ -171,7 +174,25 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
     final sw = Stopwatch()..start();
     try {
-      final r = await _yt.download(t.id, title: t.title, artist: t.artist);
+      DownloadResult r;
+      try {
+        r = await _yt.download(t.id, title: t.title, artist: t.artist);
+      } on YtDlpException catch (e) {
+        // "YouTube rechazó la solicitud" y otros errores del motor: se actualiza yt-dlp y se
+        // reintenta una vez. Si vuelve a fallar se muestra el error de siempre.
+        final update = _updateEngine;
+        if (update == null || !e.isEngine || _cancelled.contains(t.id) || _requeued.contains(t.id)) rethrow;
+        debugPrint('DRDL error del motor ${t.id}: ${e.message}; se actualiza yt-dlp y se reintenta');
+        task
+          ..status = DownloadStatus.updatingEngine
+          ..progress = 0;
+        notifyListeners();
+        await update();
+        if (_cancelled.contains(t.id)) rethrow;
+        task.status = DownloadStatus.downloading;
+        notifyListeners();
+        r = await _yt.download(t.id, title: t.title, artist: t.artist);
+      }
       if (_cancelled.remove(t.id)) {
         await _yt.deleteFile(r.uri);
         return;

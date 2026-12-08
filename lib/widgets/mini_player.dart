@@ -60,7 +60,7 @@ class MiniPlayer extends ConsumerWidget {
                             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         const SizedBox(height: 2),
                         preparing != null
-                            ? PreparingLabel(since: preparing.since, fontSize: 12)
+                            ? PreparingLabel(since: preparing.since, fontSize: 12, updatingEngine: preparing.updatingEngine)
                             : Text(track.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

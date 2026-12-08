@@ -480,6 +480,7 @@
   "trackPlayNextDone": "Vai tocar depois da atual",
   "trackPreparing": "Preparando",
   "trackPreparingAudio": "Preparando áudio… {seconds} s",
+  "trackUpdatingEngine": "Atualizando o motor do YouTube…",
   "trackQueued": "Na fila",
   "trackRemoveFromPlaylist": "Remover desta playlist",
   "trackRetryDownload": "Tentar baixar de novo",

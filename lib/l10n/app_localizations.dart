@@ -2980,6 +2980,12 @@ abstract class AppLocalizations {
   /// **'Preparando audio… {seconds} s'**
   String trackPreparingAudio(int seconds);
 
+  /// No description provided for @trackUpdatingEngine.
+  ///
+  /// In es, this message translates to:
+  /// **'Actualizando motor de YouTube…'**
+  String get trackUpdatingEngine;
+
   /// No description provided for @trackQueued.
   ///
   /// In es, this message translates to:

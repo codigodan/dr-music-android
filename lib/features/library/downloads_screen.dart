@@ -128,6 +128,7 @@ class _TaskTile extends StatelessWidget {
       DownloadStatus.downloading =>
         task.progress > 0 ? context.l10n.dlProgress(task.progress.round()) : context.l10n.dlPreparing,
       DownloadStatus.processing => context.l10n.dlSaving,
+      DownloadStatus.updatingEngine => context.l10n.trackUpdatingEngine,
       DownloadStatus.failed => task.error ?? context.l10n.dlError,
     };
     return Padding(

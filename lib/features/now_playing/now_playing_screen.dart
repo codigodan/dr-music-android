@@ -68,7 +68,12 @@ class NowPlayingScreen extends ConsumerWidget {
                           preparing != null
                               ? SizedBox(
                                   height: 60,
-                                  child: Center(child: PreparingLabel(since: preparing.since, fontSize: 14, center: true)),
+                                  child: Center(child: PreparingLabel(
+                                    since: preparing.since,
+                                    fontSize: 14,
+                                    center: true,
+                                    updatingEngine: preparing.updatingEngine,
+                                  )),
                                 )
                               : radio
                               ? const _LiveBadge()
@@ -403,6 +408,7 @@ class _Actions extends ConsumerWidget {
               AppColors.accent,
             ),
             DownloadStatus.processing => (LucideIcons.download, context.l10n.trackSaving, AppColors.accent),
+            DownloadStatus.updatingEngine => (LucideIcons.refreshCw, context.l10n.trackUpdatingEngine, AppColors.accent),
             DownloadStatus.failed => (LucideIcons.rotateCw, context.l10n.commonRetry, AppColors.danger),
           };
     Widget action(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(

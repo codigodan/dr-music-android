@@ -76,8 +76,10 @@ Future<void> main() async {
   }
   final repo = YoutubeRepository(YtDlp(), prefs);
   await repo.init();
-  // El yt-dlp incluido en el APK envejece: se actualiza al arrancar (máx. 1 vez al día).
-  if (!autotestEnabled) unawaited(repo.updateIfStale());
+  // El yt-dlp incluido en el APK envejece: se actualiza en segundo plano al arrancar (máx. 1 vez
+  // cada 24 h, y siempre en el primer arranque después de instalar o actualizar la app).
+  // NO_AUTO_UPDATE solo para la prueba del reintento con el yt-dlp viejo del APK (DIAG=release).
+  if (!autotestEnabled && !const bool.fromEnvironment('NO_AUTO_UPDATE')) unawaited(repo.autoUpdate());
 
   final library = await LibraryRepository.open();
   // El logo como carátula de la notificación cuando la canción no trae la suya.
@@ -91,7 +93,7 @@ Future<void> main() async {
       unawaited(library.applyMusicMetadata(id, title: s.track, artist: s.artist, album: s.album));
     }
   };
-  final downloads = DownloadManager(repo.ytdlp, library, prefs, repo.foreground);
+  final downloads = DownloadManager(repo.ytdlp, library, prefs, repo.foreground, repo.updateForRetry);
   unawaited(downloads.verifyFiles());
   // Música del celular: se lee al arrancar si ya hay permiso (si no, se pide en la Biblioteca).
   unawaited(() async {
