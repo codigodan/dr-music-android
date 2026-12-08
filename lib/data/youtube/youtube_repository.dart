@@ -7,22 +7,31 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/title_parser.dart';
+import '../../l10n/l10n.dart';
 import '../models/track.dart';
 import 'browse_models.dart';
 import 'ytdlp.dart';
 
 /// De dónde salió el enlace de audio de una canción.
 enum StreamSource {
-  memory('guardado'),
-  prefetchDone('precargado'),
-  prefetchWaiting('precarga en curso'),
-  ytdlp('yt-dlp'),
-  local('descargada'),
-  phone('del celular'),
-  radio('radio');
+  memory,
+  prefetchDone,
+  prefetchWaiting,
+  ytdlp,
+  local,
+  phone,
+  radio;
 
-  const StreamSource(this.label);
-  final String label;
+  /// Nombre para mostrar, en el idioma de la app.
+  String get label => switch (this) {
+        memory => l10n.ytSourceMemory,
+        prefetchDone => l10n.ytSourcePrefetched,
+        prefetchWaiting => l10n.ytSourcePrefetching,
+        ytdlp => 'yt-dlp',
+        local => l10n.ytSourceDownloaded,
+        phone => l10n.ytSourcePhone,
+        radio => l10n.ytSourceRadio,
+      };
 }
 
 /// Estado de la actualización de yt-dlp.
@@ -32,6 +41,7 @@ class YtDlpStatus {
   final String? version;
   final bool updating;
   final DateTime? lastCheck;
+  /// Último resultado como "estado|versión" (se traduce al mostrarlo con [YoutubeRepository.ytResultText]).
   final String? lastResult;
 }
 
@@ -107,6 +117,18 @@ class YoutubeRepository {
     }
   }
 
+  /// Texto del último resultado guardado ("DONE|2026.12.06"). Los guardados como texto por
+  /// versiones anteriores no se muestran (estaban en un solo idioma).
+  static String? ytResultText(String? raw) {
+    final parts = raw?.split('|');
+    if (parts == null || parts.length != 2) return null;
+    return switch (parts[0]) {
+      'DONE' => l10n.ytUpdatedTo(parts[1]),
+      'ALREADY_UP_TO_DATE' => l10n.ytAlreadyLatest,
+      _ => l10n.ytUpdateFailed,
+    };
+  }
+
   /// Botón "Actualizar YouTube (yt-dlp)".
   Future<String> updateYtDlp() {
     return _updating ??= () async {
@@ -114,14 +136,12 @@ class YoutubeRepository {
       try {
         final r = await _yt.update();
         final now = DateTime.now();
-        final result = switch (r.status) {
-          'DONE' => 'Actualizado a ${r.version}',
-          'ALREADY_UP_TO_DATE' => 'Ya tienes la última versión',
-          _ => 'No se pudo actualizar',
-        };
+        // Se guarda el estado y la versión (no el texto): así se muestra en el idioma actual.
+        final raw = '${r.status}|${r.version}';
+        final result = ytResultText(raw)!;
         await _prefs.setInt(_kLastCheck, now.millisecondsSinceEpoch);
-        await _prefs.setString(_kLastResult, result);
-        _setStatus(version: r.version, lastCheck: now, lastResult: result);
+        await _prefs.setString(_kLastResult, raw);
+        _setStatus(version: r.version, lastCheck: now, lastResult: raw);
         if (r.status == 'DONE') clearStreams(); // otra versión, otros enlaces
         return result;
       } finally {

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../data/genres/genre_finder.dart';
 import '../player/player_providers.dart';
 import '../system/system_channel.dart';
 
@@ -19,13 +22,21 @@ class AppSettings {
     this.background = 'cover',
     this.onlineCovers = true,
     this.embedCovers = false,
+    this.autoGenres = true,
+    this.language = 'system',
   });
+
+  /// Idioma: 'system' (el del celular, con español de respaldo), 'es', 'en' o 'pt'.
+  final String language;
 
   /// Buscar en internet las carátulas que faltan en la música del celular.
   final bool onlineCovers;
 
   /// Guardar esas carátulas dentro de los archivos (con FFmpeg, pidiendo permiso).
   final bool embedCovers;
+
+  /// Buscar el género de cada canción en internet (Deezer e iTunes).
+  final bool autoGenres;
 
   /// Cómo quiere el usuario que lo saludemos ("Buenas noches, Dan"). Vacío = sin nombre.
   final String userName;
@@ -64,6 +75,8 @@ class AppSettings {
     String? background,
     bool? onlineCovers,
     bool? embedCovers,
+    bool? autoGenres,
+    String? language,
   }) =>
       AppSettings(
         prefetchSearch: prefetchSearch ?? this.prefetchSearch,
@@ -78,6 +91,8 @@ class AppSettings {
         background: background ?? this.background,
         onlineCovers: onlineCovers ?? this.onlineCovers,
         embedCovers: embedCovers ?? this.embedCovers,
+        autoGenres: autoGenres ?? this.autoGenres,
+        language: language ?? this.language,
       );
 }
 
@@ -94,6 +109,8 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   static const _kBackground = 'settings.background';
   static const _kOnlineCovers = 'settings.onlineCovers';
   static const _kEmbedCovers = 'settings.embedCovers';
+  static const kAutoGenres = 'settings.autoGenres';
+  static const _kLanguage = 'settings.language';
 
   @override
   AppSettings build() {
@@ -111,12 +128,25 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       background: p.getString(_kBackground) ?? 'cover',
       onlineCovers: p.getBool(_kOnlineCovers) ?? true,
       embedCovers: p.getBool(_kEmbedCovers) ?? false,
+      autoGenres: p.getBool(kAutoGenres) ?? true,
+      language: p.getString(_kLanguage) ?? 'system',
     );
+  }
+
+  void setLanguage(String v) {
+    ref.read(prefsProvider).setString(_kLanguage, v);
+    state = state.copyWith(language: v);
   }
 
   void setOnlineCovers(bool v) {
     ref.read(prefsProvider).setBool(_kOnlineCovers, v);
     state = state.copyWith(onlineCovers: v);
+  }
+
+  void setAutoGenres(bool v) {
+    ref.read(prefsProvider).setBool(kAutoGenres, v);
+    state = state.copyWith(autoGenres: v);
+    if (v) unawaited(genreFinder.run());
   }
 
   void setEmbedCovers(bool v) {

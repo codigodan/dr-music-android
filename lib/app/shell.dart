@@ -9,9 +9,11 @@ import '../core/app_settings.dart';
 import '../player/player_providers.dart';
 import '../features/settings/update_dialog.dart';
 import '../features/welcome/welcome_screen.dart';
+import '../l10n/l10n.dart';
 import '../widgets/legal_notice.dart';
 import '../widgets/mini_player.dart';
 import 'theme.dart';
+import '../widgets/app_sheet.dart';
 
 /// Estructura principal: contenido + mini reproductor + barra inferior.
 class AppShell extends ConsumerStatefulWidget {
@@ -37,7 +39,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     _downloads = ref.read(downloadManagerProvider).messages.stream.listen((m) {
       if (!mounted) return;
       final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri.path;
-      if (here == '/biblioteca/descargas' && m.startsWith('Descargada')) return;
+      if (here == '/biblioteca/descargas' && m.startsWith(l10n.dlDoneMessage(''))) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
@@ -78,7 +80,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final status = await ref.read(backgroundStatusProvider.future);
     if (!mounted || !status.device.isXiaomi || status.allOk) return;
     ref.read(appSettingsProvider.notifier).markBatteryPromptShown();
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -89,25 +91,24 @@ class _AppShellState extends ConsumerState<AppShell> {
             children: [
               const Icon(LucideIcons.batteryCharging, color: AppColors.accent, size: 32),
               const SizedBox(height: 12),
-              const Text('¿Escuchas con la pantalla apagada?',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              Text(ctx.l10n.shellBatteryTitle,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              const Text(
-                'HyperOS puede cerrar DR Music para ahorrar batería y cortar la música. '
-                'Ajústalo en 1 minuto para que eso no pase.',
-                style: TextStyle(color: AppColors.textDim, height: 1.45),
+              Text(
+                ctx.l10n.shellBatteryText,
+                style: const TextStyle(color: AppColors.textDim, height: 1.45),
               ),
               const SizedBox(height: 20),
               Row(
                 children: [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ahora no')),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.shellNotNow)),
                   const Spacer(),
                   FilledButton(
                     onPressed: () {
                       Navigator.pop(ctx);
                       context.push('/ajustes/bateria');
                     },
-                    child: const Text('Ajustar'),
+                    child: Text(ctx.l10n.shellAdjust),
                   ),
                 ],
               ),
@@ -133,12 +134,12 @@ class _AppShellState extends ConsumerState<AppShell> {
           NavigationBar(
             selectedIndex: shell.currentIndex,
             onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-            destinations: const [
-              NavigationDestination(icon: Icon(LucideIcons.house), label: 'Inicio'),
-              NavigationDestination(icon: Icon(LucideIcons.search), label: 'Buscar'),
-              NavigationDestination(icon: Icon(LucideIcons.radio), label: 'Radio'),
-              NavigationDestination(icon: Icon(LucideIcons.library), label: 'Biblioteca'),
-              NavigationDestination(icon: Icon(LucideIcons.settings), label: 'Ajustes'),
+            destinations: [
+              NavigationDestination(icon: const Icon(LucideIcons.house), label: context.l10n.shellHome),
+              NavigationDestination(icon: const Icon(LucideIcons.search), label: context.l10n.shellSearch),
+              NavigationDestination(icon: const Icon(LucideIcons.radio), label: context.l10n.shellRadio),
+              NavigationDestination(icon: const Icon(LucideIcons.library), label: context.l10n.shellLibrary),
+              NavigationDestination(icon: const Icon(LucideIcons.settings), label: context.l10n.shellSettings),
             ],
           ),
         ],

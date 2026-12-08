@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../data/local/local_music.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import 'collection_screens.dart';
 import 'collection_widgets.dart';
@@ -40,7 +41,7 @@ class _PhoneMusicScreenState extends ConsumerState<PhoneMusicScreen> {
       ref.read(libraryProvider).setLocalSongs(await localMusic.scan());
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo leer la música: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.libPhoneReadError('$e'))));
       }
     }
     if (mounted) setState(() => _scanning = false);
@@ -68,8 +69,8 @@ class _PhoneMusicScreenState extends ConsumerState<PhoneMusicScreen> {
     final local = lib.localCount;
     final downloaded = songs.length - local;
     return CollectionScreen(
-      title: 'En tu celular',
-      kind: 'Suenan sin internet',
+      title: context.l10n.libOnPhone,
+      kind: context.l10n.dlOffline,
       icon: LucideIcons.smartphone,
       coverColor: const LinearGradient(
         begin: Alignment.topLeft,
@@ -80,7 +81,7 @@ class _PhoneMusicScreenState extends ConsumerState<PhoneMusicScreen> {
       actions: [
         if (_granted == true)
           IconButton(
-            tooltip: 'Volver a buscar música',
+            tooltip: context.l10n.libRescan,
             onPressed: _scanning ? null : _scan,
             icon: _scanning
                 ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -93,16 +94,16 @@ class _PhoneMusicScreenState extends ConsumerState<PhoneMusicScreen> {
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
                   child: Text(
-                    '${countText(local)} del celular · ${countText(downloaded)} descargadas con DR Music',
+                    context.l10n.libPhoneSummary(countText(local), countText(downloaded)),
                     style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
                   ),
                 )
               : null),
       empty: _granted == true && !_scanning
-          ? const EmptyMessage(
+          ? EmptyMessage(
               icon: LucideIcons.smartphone,
-              title: 'No hay música en el celular',
-              text: 'Aquí aparecen tus MP3, M4A, FLAC… y las canciones que descargues con DR Music.',
+              title: context.l10n.libPhoneEmptyTitle,
+              text: context.l10n.libPhoneEmptyText,
             )
           : null,
     );
@@ -126,27 +127,25 @@ class _PermissionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(LucideIcons.folderOpen, color: AppColors.accent),
-                SizedBox(width: 10),
+                const Icon(LucideIcons.folderOpen, color: AppColors.accent),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Escucha la música de tu celular',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  child: Text(context.l10n.libPermTitle,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
               blocked
-                  ? 'Android bloqueó el permiso. Abre los ajustes de la app, entra a Permisos y activa '
-                      '"Música y audio".'
-                  : 'DR Music necesita permiso para leer tus archivos de audio. Solo los lee para '
-                      'reproducirlos: no los sube a ningún lado ni los modifica.',
+                  ? context.l10n.libPermBlocked
+                  : context.l10n.libPermText,
               style: const TextStyle(color: AppColors.textDim, height: 1.4),
             ),
             const SizedBox(height: 12),
-            FilledButton(onPressed: onAsk, child: Text(blocked ? 'Abrir ajustes' : 'Permitir acceso')),
+            FilledButton(onPressed: onAsk, child: Text(blocked ? context.l10n.libOpenSettings : context.l10n.libAllowAccess)),
           ],
         ),
       );

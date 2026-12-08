@@ -5,23 +5,26 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
+import '../../widgets/app_sheet.dart';
 
 /// Elegir el temporizador para dormir.
 Future<void> showSleepTimerSheet(BuildContext context, WidgetRef ref) {
   final h = ref.read(audioHandlerProvider);
   final active = h.sleepTimer.value != null;
+  final s = context.l10n;
   void set({Duration? after, bool endOfTrack = false}) {
     h.setSleepTimer(after: after, endOfTrack: endOfTrack);
     final text = after != null
-        ? 'La música se pausará en ${after.inMinutes} min'
+        ? s.sleepPausesIn(after.inMinutes)
         : endOfTrack
-            ? 'La música se pausará al terminar la canción'
-            : 'Temporizador apagado';
+            ? s.sleepPausesAtEnd
+            : s.sleepOff;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     builder: (ctx) {
       Widget option(String label, {Duration? after, bool endOfTrack = false, IconData icon = LucideIcons.timer}) =>
@@ -37,18 +40,18 @@ Future<void> showSleepTimerSheet(BuildContext context, WidgetRef ref) {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ListTile(
-              leading: Icon(LucideIcons.moon, color: AppColors.accent),
-              title: Text('Temporizador para dormir', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('El volumen baja poco a poco en los últimos 30 segundos y luego se pausa.'),
+            ListTile(
+              leading: const Icon(LucideIcons.moon, color: AppColors.accent),
+              title: Text(s.sleepTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(s.sleepSubtitle),
             ),
             const Divider(),
-            for (final m in [15, 30, 45, 60]) option('$m minutos', after: Duration(minutes: m)),
-            if (!h.isRadio) option('Al terminar la canción', endOfTrack: true, icon: LucideIcons.music),
+            for (final m in [15, 30, 45, 60]) option(s.sleepMinutes(m), after: Duration(minutes: m)),
+            if (!h.isRadio) option(s.sleepEndOfTrack, endOfTrack: true, icon: LucideIcons.music),
             if (active)
               ListTile(
                 leading: const Icon(LucideIcons.timerOff, color: AppColors.danger),
-                title: const Text('Apagar temporizador'),
+                title: Text(s.sleepTurnOff),
                 onTap: () {
                   Navigator.pop(ctx);
                   set();
@@ -92,20 +95,20 @@ class _SleepTimerButtonState extends ConsumerState<SleepTimerButton> {
     final timer = ref.watch(sleepTimerProvider).value;
     if (timer == null) {
       return IconButton(
-        tooltip: 'Temporizador para dormir',
+        tooltip: context.l10n.sleepTitle,
         icon: const Icon(LucideIcons.moon, size: 22),
         onPressed: () => showSleepTimerSheet(context, ref),
       );
     }
     final left = ref.read(audioHandlerProvider).sleepRemaining();
     final text = left == null
-        ? (timer.endOfTrack ? 'Fin' : '…')
+        ? (timer.endOfTrack ? context.l10n.sleepEnd : '…')
         : formatCountdown(left);
     final fading = left != null && left.inSeconds < 30;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: ActionChip(
-        tooltip: timer.endOfTrack ? 'Se pausará al terminar la canción' : 'Se pausará en $text',
+        tooltip: timer.endOfTrack ? context.l10n.sleepTooltipEnd : context.l10n.sleepTooltipIn(text),
         avatar: Icon(LucideIcons.moon, size: 16, color: fading ? AppColors.warn : AppColors.accent),
         label: Text(text,
             style: TextStyle(

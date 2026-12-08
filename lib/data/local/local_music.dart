@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../covers/cover_finder.dart';
+import '../genres/genre_rules.dart';
 import '../models/track.dart';
 
 /// Música guardada en el celular (MediaStore de Android, vía LocalMusicBridge.kt).
@@ -73,7 +74,24 @@ class LocalMusic {
       album: album,
       duration: ms == null || ms <= 0 ? null : Duration(milliseconds: ms),
       localUri: r['uri'] as String,
+      genre: tagGenre(r['genre'] as String?, title),
     );
+  }
+
+  /// Género de la etiqueta del archivo: se respeta. Si es uno conocido se agrupa
+  /// ("Salsa y Tropical" → Salsa); si no dice nada ("Other", "(12)") se ignora.
+  static String? tagGenre(String? raw, String title) {
+    final g = raw?.trim();
+    if (g == null || g.isEmpty) return null;
+    // "Latin" no dice cuál (salsa, reguetón, vallenato…): mejor buscarlo.
+    if (isVagueLatin(g) || isYoutubeCategory(g)) return null;
+    final canon = canonicalGenre(g, title: title);
+    if (canon != null) return canon;
+    if (RegExp(r'^(\(?\d+\)?|other|others|otro|otros|unknown|<unknown>|genre|none|misc|music|musica|-)$', caseSensitive: false)
+        .hasMatch(g)) {
+      return null;
+    }
+    return g;
   }
 
   /// Olvida la carátula recordada (el archivo cambió).

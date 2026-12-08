@@ -4,24 +4,53 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
 import '../data/models/track.dart';
+import '../l10n/l10n.dart';
 import '../player/player_providers.dart';
+import 'app_sheet.dart';
 
-/// Pide un nombre (crear o renombrar lista, nuevo género). Devuelve null si se cancela.
+/// Pide un nombre (crear o renombrar lista, nuevo género, tu nombre). Devuelve null si se cancela.
+/// Es una hoja inferior y no un diálogo: con el celular acostado el teclado deja muy poco
+/// espacio y un diálogo no cabe; la hoja sube con el teclado y se desplaza.
 Future<String?> promptName(BuildContext context,
-        {required String title, String initial = '', String action = 'Guardar', String hint = 'Nombre'}) =>
-    showDialog<String>(
+        {required String title,
+        String initial = '',
+        String? action,
+        String? hint,
+        int maxLength = 60,
+        bool allowEmpty = false,
+        TextCapitalization capitalization = TextCapitalization.sentences}) =>
+    showAppSheet<String>(
       context: context,
-      builder: (_) => _NameDialog(title: title, initial: initial, action: action, hint: hint),
+      builder: (_) => _NameDialog(
+        title: title,
+        initial: initial,
+        action: action,
+        hint: hint,
+        maxLength: maxLength,
+        allowEmpty: allowEmpty,
+        capitalization: capitalization,
+      ),
     );
 
 /// El diálogo es dueño de su controlador: lo libera cuando el diálogo se destruye
 /// (después de la animación de cierre), no al devolver el resultado.
 class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.title, required this.initial, required this.action, required this.hint});
+  const _NameDialog({
+    required this.title,
+    required this.initial,
+    required this.action,
+    required this.hint,
+    required this.maxLength,
+    required this.allowEmpty,
+    required this.capitalization,
+  });
   final String title;
   final String initial;
-  final String action;
-  final String hint;
+  final String? action;
+  final String? hint;
+  final int maxLength;
+  final bool allowEmpty;
+  final TextCapitalization capitalization;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -38,42 +67,62 @@ class _NameDialogState extends State<_NameDialog> {
 
   void _submit() {
     final v = _controller.text.trim();
-    if (v.isNotEmpty) Navigator.pop(context, v);
+    if (v.isNotEmpty || widget.allowEmpty) Navigator.pop(context, v);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        maxLength: 60,
-        decoration: InputDecoration(hintText: widget.hint),
-        onSubmitted: (_) => _submit(),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textCapitalization: widget.capitalization,
+              maxLength: widget.maxLength,
+              decoration: InputDecoration(hintText: widget.hint ?? context.l10n.playlistNameHint),
+              onSubmitted: (_) => _submit(),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
+                FilledButton(onPressed: _submit, child: Text(widget.action ?? context.l10n.commonSave)),
+              ],
+            ),
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(onPressed: _submit, child: Text(widget.action)),
-      ],
     );
   }
 }
 
 /// Confirmación simple (borrar). Devuelve true si se acepta.
-Future<bool> confirm(BuildContext context, {required String title, required String text, String action = 'Borrar'}) async {
+Future<bool> confirm(BuildContext context, {required String title, required String text, String? action}) async {
   final r = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      // Se desplaza si no cabe (letra grande, celular acostado).
+      scrollable: true,
       title: Text(title),
       content: Text(text),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonCancel)),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(action),
+          child: Text(action ?? ctx.l10n.playlistDeleteAction),
         ),
       ],
     ),
@@ -94,33 +143,33 @@ Future<void> showPlaylistPicker(BuildContext context, WidgetRef ref, List<Track>
       if (await library.addToPlaylist(id, t)) added++;
     }
     final text = tracks.length == 1
-        ? (added == 1 ? 'Añadida a "$name"' : 'Ya estaba en "$name"')
-        : 'Se añadieron $added canciones a "$name"';
+        ? (added == 1 ? l10n.playlistAdded(name) : l10n.playlistAlreadyIn(name))
+        : l10n.playlistAddedMany(added, name);
     messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
-  await showModalBottomSheet<void>(
+  await showAppSheet<void>(
+      scroll: false,
     context: context,
-    isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .7),
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Text('Añadir a una lista', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Text(ctx.l10n.playlistAddTitle, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
             ListTile(
               leading: const CircleAvatar(
                 backgroundColor: AppColors.accentSoft,
                 child: Icon(LucideIcons.plus, color: AppColors.accent),
               ),
-              title: const Text('Nueva lista'),
+              title: Text(ctx.l10n.playlistNew),
               onTap: () async {
                 Navigator.pop(ctx);
-                final name = await promptName(context, title: 'Nueva lista', action: 'Crear');
+                final name = await promptName(context, title: l10n.playlistNew, action: l10n.commonCreate);
                 if (name == null) return;
                 final id = await library.createPlaylist(name);
                 await addTo(id, name);
@@ -133,7 +182,7 @@ Future<void> showPlaylistPicker(BuildContext context, WidgetRef ref, List<Track>
                   child: Icon(LucideIcons.listMusic, color: AppColors.textDim),
                 ),
                 title: Text(p.name),
-                subtitle: Text(p.count == 1 ? '1 canción' : '${p.count} canciones'),
+                subtitle: Text(ctx.l10n.commonSongCount(p.count)),
                 onTap: () {
                   Navigator.pop(ctx);
                   addTo(p.id, p.name);
@@ -152,18 +201,18 @@ Future<void> showGenrePicker(BuildContext context, WidgetRef ref, Track t) async
   final library = ref.read(libraryProvider);
   final genres = await library.genres();
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
+  await showAppSheet<void>(
+      scroll: false,
     context: context,
-    isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .7),
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Text('Género', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Text(ctx.l10n.collGenre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
             for (final g in genres)
               ListTile(
@@ -178,7 +227,7 @@ Future<void> showGenrePicker(BuildContext context, WidgetRef ref, Track t) async
             if (t.genre != null)
               ListTile(
                 leading: const Icon(LucideIcons.x),
-                title: const Text('Quitar género'),
+                title: Text(ctx.l10n.playlistRemoveGenre),
                 onTap: () {
                   Navigator.pop(ctx);
                   library.setGenre(t, null);
@@ -186,10 +235,10 @@ Future<void> showGenrePicker(BuildContext context, WidgetRef ref, Track t) async
               ),
             ListTile(
               leading: const Icon(LucideIcons.plus),
-              title: const Text('Nuevo género'),
+              title: Text(ctx.l10n.collNewGenre),
               onTap: () async {
                 Navigator.pop(ctx);
-                final name = await promptName(context, title: 'Nuevo género', action: 'Crear');
+                final name = await promptName(context, title: l10n.collNewGenre, action: l10n.commonCreate);
                 if (name == null) return;
                 await library.createGenre(name);
                 await library.setGenre(t, name);

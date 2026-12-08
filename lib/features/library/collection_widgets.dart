@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../l10n/l10n.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
@@ -53,13 +54,13 @@ class CoverGrid extends StatelessWidget {
   }
 }
 
-String countText(int n) => n == 1 ? '1 canción' : '$n canciones';
+String countText(int n) => l10n.commonSongCount(n);
 
 String totalDuration(List<Track> tracks) {
   final s = tracks.fold<int>(0, (a, t) => a + (t.duration?.inSeconds ?? 0));
   if (s == 0) return '';
   final h = s ~/ 3600, m = (s % 3600) ~/ 60;
-  return h > 0 ? '$h h $m min' : '$m min';
+  return h > 0 ? l10n.collDurationHours(h, m) : l10n.collDurationMinutes(m);
 }
 
 /// Reproduce la colección (en orden o en aleatorio).
@@ -150,30 +151,30 @@ class CollectionHeader extends ConsumerWidget {
                 child: FilledButton.icon(
                   onPressed: tracks.isEmpty ? null : () => playCollection(ref, tracks),
                   icon: const Icon(LucideIcons.play, size: 18, fill: 1),
-                  label: const Text('Reproducir'),
+                  label: Text(context.l10n.commonPlay),
                 ),
               ),
               const SizedBox(width: 10),
               const SizedBox(width: 4),
               IconButton(
-                tooltip: 'Aleatorio',
+                tooltip: context.l10n.commonShuffle,
                 onPressed: tracks.isEmpty ? null : () => playCollection(ref, tracks, shuffle: true),
                 icon: const Icon(LucideIcons.shuffle),
               ),
               if (tracks.isNotEmpty) IconButton(
-                tooltip: missing.isEmpty ? 'Todo descargado' : 'Descargar ${countText(missing.length)}',
+                tooltip: missing.isEmpty ? context.l10n.collAllDownloaded : context.l10n.collDownloadSongs(countText(missing.length)),
                 onPressed: missing.isEmpty
                     ? null
                     : () {
                         final n = ref.read(downloadManagerProvider).enqueue(missing);
                         ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Descargando ${countText(n)}. Mira el avance en Descargas.')));
+                            SnackBar(content: Text(context.l10n.collDownloadingSnack(countText(n)))));
                       },
                 icon: Icon(missing.isEmpty ? LucideIcons.circleCheck : LucideIcons.download,
                     color: missing.isEmpty ? AppColors.accent : null),
               ),
               IconButton(
-                tooltip: 'Añadir todo a una lista',
+                tooltip: context.l10n.collAddAllToList,
                 onPressed: tracks.isEmpty ? null : () => showPlaylistPicker(context, ref, tracks),
                 icon: const Icon(LucideIcons.listPlus),
               ),

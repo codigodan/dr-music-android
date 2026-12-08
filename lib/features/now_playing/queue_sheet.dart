@@ -6,14 +6,16 @@ import '../../app/theme.dart';
 import '../../core/app_settings.dart';
 import '../../core/format.dart';
 import '../../data/models/track.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
+import '../../widgets/app_sheet.dart';
 
 /// Panel "A continuación": toca para saltar, desliza para quitar.
 Future<void> showQueueSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
+      scroll: false,
     context: context,
-    isScrollControlled: true,
     builder: (_) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: .7,
@@ -46,16 +48,16 @@ class _QueueList extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('A continuación', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text(context.l10n.queueTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     if (h.radioName != null)
-                      Text('${h.radioName} · se llena sola',
+                      Text(context.l10n.queueRadioFills(h.radioName!),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: AppColors.accent, fontSize: 13)),
                   ],
                 ),
               ),
-              Text(upcoming > 0 ? '$upcoming ${upcoming == 1 ? 'canción' : 'canciones'}' : '',
+              Text(upcoming > 0 ? context.l10n.commonSongCount(upcoming) : '',
                   style: const TextStyle(color: AppColors.textDim)),
             ],
           ),
@@ -72,8 +74,8 @@ class _QueueList extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   child: Text(
                     autoplay
-                        ? 'Cuando se acabe, seguirá con canciones parecidas (reproducción automática).'
-                        : 'La reproducción automática está apagada (Ajustes).',
+                        ? context.l10n.queueAutoplayOn
+                        : context.l10n.queueAutoplayOff,
                     style: const TextStyle(color: AppColors.textFaint, fontSize: 13),
                   ),
                 );
@@ -90,13 +92,13 @@ class _QueueList extends ConsumerWidget {
                       color: isCurrent ? AppColors.accent : (i < index ? AppColors.textFaint : AppColors.text),
                       fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                     )),
-                subtitle: Text([t.artist, formatDuration(t.duration)].join(' · '),
+                subtitle: Text([artistLabel(t.artist), formatDuration(t.duration)].join(' · '),
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: isCurrent ? const Icon(LucideIcons.audioLines, color: AppColors.accent, size: 20) : null,
                 onTap: isCurrent ? null : () => h.skipToQueueItem(i),
               );
-              if (isCurrent) return _withAutoLabel(i == autoFrom, tile);
-              return _withAutoLabel(i == autoFrom, Dismissible(
+              if (isCurrent) return _withAutoLabel(context, i == autoFrom, tile);
+              return _withAutoLabel(context, i == autoFrom, Dismissible(
                 key: ValueKey('d$i${t.id}'),
                 direction: DismissDirection.endToStart,
                 background: Container(
@@ -116,19 +118,19 @@ class _QueueList extends ConsumerWidget {
   }
 
   /// Encabezado "Reproducción automática" antes de la primera canción que se añadió sola.
-  Widget _withAutoLabel(bool show, Widget tile) => !show
+  Widget _withAutoLabel(BuildContext context, bool show, Widget tile) => !show
       ? tile
       : Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
               child: Row(
                 children: [
-                  Icon(LucideIcons.infinity, size: 16, color: AppColors.accent),
-                  SizedBox(width: 8),
-                  Text('Reproducción automática: parecidas',
-                      style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 13)),
+                  const Icon(LucideIcons.infinity, size: 16, color: AppColors.accent),
+                  const SizedBox(width: 8),
+                  Text(context.l10n.queueAutoplayHeader,
+                      style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 13)),
                 ],
               ),
             ),

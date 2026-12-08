@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// Formato de tiempos y saludos (igual que lib/format.js del escritorio).
 String formatDuration(Duration? d) {
   if (d == null) return '--:--';
@@ -11,7 +13,7 @@ String formatDuration(Duration? d) {
 String greeting([DateTime? now]) {
   final t = now ?? DateTime.now();
   final minutes = t.hour * 60 + t.minute;
-  if (minutes >= 5 * 60 && minutes < 12 * 60) return 'Buenos días';
-  if (minutes >= 12 * 60 && minutes < 18 * 60 + 30) return 'Buenas tardes';
-  return 'Buenas noches';
+  if (minutes >= 5 * 60 && minutes < 12 * 60) return l10n.fmtGoodMorning;
+  if (minutes >= 12 * 60 && minutes < 18 * 60 + 30) return l10n.fmtGoodAfternoon;
+  return l10n.fmtGoodEvening;
 }

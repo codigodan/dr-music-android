@@ -43,7 +43,11 @@ abstract final class AppMotion {
   static const curve = Cubic(.2, .8, .2, 1);
 }
 
-ThemeData buildTheme() {
+/// [black]: fondo "Negro" (barras negras). Las pantallas son transparentes: debajo se ve el
+/// fondo elegido en Ajustes (ver AppBackdrop).
+ThemeData buildTheme({bool black = false}) {
+  final barColor = black ? Colors.black : const Color(0xE6121418); // surface, casi opaca
+  final scrolledBar = black ? Colors.black : const Color(0xEB08090B);
   const scheme = ColorScheme.dark(
     primary: AppColors.accent,
     onPrimary: AppColors.accentInk,
@@ -60,18 +64,25 @@ ThemeData buildTheme() {
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Brightness.dark);
   return base.copyWith(
-    scaffoldBackgroundColor: AppColors.bg,
+    scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: black ? Colors.black : AppColors.bg,
+    // Las páginas se funden (son transparentes: con otras transiciones se verían encimadas).
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(backgroundColor: Colors.transparent),
+    }),
     splashFactory: InkSparkle.splashFactory,
     textTheme: base.textTheme.apply(bodyColor: AppColors.text, displayColor: AppColors.text),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.bg,
+    appBarTheme: AppBarTheme(
+      // Transparente sobre el fondo; al desplazar el contenido por debajo se oscurece para leerse.
+      backgroundColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.scrolledUnder) ? scrolledBar : Colors.transparent),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.text),
+      titleTextStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.text),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: AppColors.surface,
+      backgroundColor: barColor,
       indicatorColor: AppColors.accentSoft,
       surfaceTintColor: Colors.transparent,
       height: 64,

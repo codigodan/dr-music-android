@@ -6,18 +6,26 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../core/app_settings.dart';
+import '../../data/library/library_filter.dart';
 import '../../data/models/track.dart';
 import '../../data/youtube/browse_models.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
 import '../../widgets/radio_actions.dart';
 import '../../widgets/track_tile.dart';
 
+/// Dónde se busca: en todo (primero lo tuyo, luego YouTube), solo en tu música o solo en YouTube.
+enum SearchScope { all, mine, youtube }
+
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({super.key, this.query});
+  const SearchScreen({super.key, this.query, this.scope});
 
   /// Búsqueda pedida desde otra pantalla (/buscar?q=...).
   final String? query;
+
+  /// Para pruebas: dónde buscar (/buscar?en=mine).
+  final SearchScope? scope;
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -32,6 +40,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
   late final TabController _tabs = TabController(length: 4, vsync: this)..addListener(_onTab);
   String? _query;
   int _token = 0;
+  late var _scope = widget.scope ?? SearchScope.all;
+  String? _ytQuery; // lo último que se buscó en YouTube
+
+  // Tu música (celular, descargas, me gusta y listas): se busca al instante, sin internet.
+  List<Track>? _mine;
+  int _mineRevision = -1;
 
   // Canciones, por páginas (scroll infinito).
   final _songs = <Track>[];
@@ -58,15 +72,36 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
   @override
   void didUpdateWidget(SearchScreen old) {
     super.didUpdateWidget(old);
-    if (widget.query != old.query) _runFromRoute();
+    if (widget.query != old.query || widget.scope != old.scope) _runFromRoute();
   }
 
   void _runFromRoute() {
+    if (widget.scope != null) _scope = widget.scope!;
     final q = widget.query?.trim();
     if (q != null && q.isNotEmpty && q != _query) {
       _controller.text = q;
       WidgetsBinding.instance.addPostFrameCallback((_) => _search(q));
     }
+  }
+
+  Future<void> _loadMine() async {
+    final songs = await ref.read(libraryProvider).searchableSongs();
+    if (mounted) setState(() => _mine = songs);
+  }
+
+  /// Tus canciones que coinciden con [q] (las más recientes primero).
+  List<Track> _mineMatches(String q) {
+    if (searchWords(q).isEmpty) return const [];
+    return applyLibraryFilter(
+        ref.read(libraryProvider), _mine ?? const [], LibraryFilter(query: q, sort: LibrarySort.recent));
+  }
+
+  void _setScope(SearchScope scope) {
+    if (scope == _scope) return;
+    setState(() => _scope = scope);
+    final text = _controller.text.trim();
+    // Al pasar a YouTube (o a Todo) se busca lo escrito si aún no se había buscado.
+    if (scope != SearchScope.mine && text.isNotEmpty && (text != _query || _ytQuery != text)) _search(text);
   }
 
   @override
@@ -82,8 +117,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
     if (q.isEmpty) return;
     _focus.unfocus();
     ref.read(appSettingsProvider.notifier).addRecentSearch(q);
+    if (_scope == SearchScope.mine) {
+      setState(() => _query = q); // en tu música no se busca en YouTube
+      return;
+    }
     setState(() {
       _query = q;
+      _ytQuery = q;
       _token++;
       _songs.clear();
       _long.clear();
@@ -170,7 +210,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final recent = ref.watch(appSettingsProvider.select((s) => s.recentSearches));
-    final searching = _query != null;
+    final rev = ref.watch(libraryRevisionProvider).value ?? 0;
+    if (rev != _mineRevision) {
+      _mineRevision = rev;
+      _loadMine();
+    }
+    final mine = _scope == SearchScope.mine;
+    final searching = !mine && _ytQuery != null;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 76,
@@ -180,27 +226,38 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
           focusNode: _focus,
           textInputAction: TextInputAction.search,
           onSubmitted: _search,
+          // En "Mi música" los resultados salen mientras escribes.
+          onChanged: (_) {
+            if (mine) setState(() {});
+          },
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
-            hintText: '¿Qué quieres escuchar?',
+            hintText: mine ? context.l10n.searchMineHint : context.l10n.searchHint,
             prefixIcon: const Icon(LucideIcons.search, size: 20, color: AppColors.textDim),
             suffixIcon: ListenableBuilder(
               listenable: _controller,
               builder: (_, _) => _controller.text.isEmpty
                   ? const SizedBox.shrink()
                   : IconButton(
-                      tooltip: 'Borrar',
+                      tooltip: context.l10n.searchClear,
                       icon: const Icon(LucideIcons.x, size: 18),
                       onPressed: () {
                         _controller.clear();
                         _focus.requestFocus();
+                        if (mine) setState(() {});
                       },
                     ),
             ),
           ),
         ),
-        bottom: searching
-            ? TabBar(
+      ),
+      body: Column(
+        children: [
+          _ScopeBar(scope: _scope, onChanged: _setScope),
+          if (searching)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TabBar(
                 controller: _tabs,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
@@ -208,27 +265,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
                 labelColor: AppColors.accent,
                 unselectedLabelColor: AppColors.textDim,
                 labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                tabs: const [Tab(text: 'Canciones'), Tab(text: 'Artistas'), Tab(text: 'Listas'), Tab(text: 'Álbumes')],
-              )
-            : null,
-      ),
-      body: !searching
-          ? _Recent(
-              recent: recent,
-              onPick: (q) {
-                _controller.text = q;
-                _search(q);
-              },
-            )
-          : TabBarView(
-              controller: _tabs,
-              children: [
-                _songsTab(),
-                _futureTab<List<YtArtist>>(_artists, 1, _artistsList),
-                _futureTab<List<YtPlaylist>>(_playlists, 2, _playlistsList),
-                _futureTab<_Albums>(_albums, 3, _albumsList),
-              ],
+                tabs: [
+                  Tab(text: context.l10n.searchTabSongs),
+                  Tab(text: context.l10n.searchTabArtists),
+                  Tab(text: context.l10n.searchTabPlaylists),
+                  Tab(text: context.l10n.searchTabAlbums),
+                ],
+              ),
             ),
+          Expanded(
+            child: mine
+                ? _mineResults()
+                : !searching
+                    ? _Recent(
+                        recent: recent,
+                        onPick: (q) {
+                          _controller.text = q;
+                          _search(q);
+                        },
+                      )
+                    : TabBarView(
+                        controller: _tabs,
+                        children: [
+                          _songsTab(),
+                          _futureTab<List<YtArtist>>(_artists, 1, _artistsList),
+                          _futureTab<List<YtPlaylist>>(_playlists, 2, _playlistsList),
+                          _futureTab<_Albums>(_albums, 3, _albumsList),
+                        ],
+                      ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -236,20 +303,46 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
 
   void _play(int i) => ref.read(audioHandlerProvider).playTracks(List.of(_songs), i);
 
+  /// En "Todo": primero "En tu música" (hasta 5) y debajo lo de YouTube.
   Widget _songsTab() {
+    final local = _scope == SearchScope.all ? _mineMatches(_ytQuery ?? '') : const <Track>[];
+    final shown = local.take(5).toList();
+    final head = <Widget>[
+      if (local.isNotEmpty) ...[
+        _SectionLabel(context.l10n.searchInYourMusic),
+        for (var i = 0; i < shown.length; i++)
+          TrackTile(track: shown[i], onTap: () => ref.read(audioHandlerProvider).playTracks(local, i)),
+        if (local.length > shown.length)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _setScope(SearchScope.mine),
+                icon: const Icon(LucideIcons.chevronRight, size: 18),
+                label: Text(context.l10n.searchSeeAllMine(local.length)),
+              ),
+            ),
+          ),
+        _SectionLabel(context.l10n.searchFromYoutube),
+      ],
+    ];
+    Widget? state;
     if (_songs.isEmpty) {
       if (_songsError != null) {
-        return _Message(
+        state = _Message(
           icon: LucideIcons.circleAlert,
-          title: 'No se pudo buscar',
+          title: context.l10n.searchFailed,
           text: _songsError!,
-          action: FilledButton(onPressed: _loadMore, child: const Text('Reintentar')),
+          action: FilledButton(onPressed: _loadMore, child: Text(context.l10n.commonRetry)),
         );
+      } else if (_loadingSongs || !_songsDone) {
+        state = _Message(icon: LucideIcons.search, title: context.l10n.searchSearching, text: '', loading: true);
+      } else {
+        state = _Message(icon: LucideIcons.searchX, title: context.l10n.searchNoResults, text: context.l10n.searchTryOtherWords);
       }
-      if (_loadingSongs || !_songsDone) {
-        return const _Message(icon: LucideIcons.search, title: 'Buscando en YouTube…', text: '', loading: true);
-      }
-      return const _Message(icon: LucideIcons.searchX, title: 'Sin resultados', text: 'Prueba con otras palabras.');
+      if (head.isEmpty) return state;
+      return ListView(padding: const EdgeInsets.only(top: 4, bottom: 16), children: [...head, state]);
     }
     return NotificationListener<ScrollNotification>(
       // Scroll infinito: cerca del final se pide la siguiente página.
@@ -259,8 +352,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
       },
       child: ListView.builder(
         padding: const EdgeInsets.only(top: 4, bottom: 16),
-        itemCount: _songs.length + 1,
+        itemCount: head.length + _songs.length + 1,
         itemBuilder: (_, i) {
+          if (i < head.length) return head[i];
+          i -= head.length;
           if (i < _songs.length) return TrackTile(track: _songs[i], onTap: () => _play(i));
           return _Footer(
             loading: _loadingSongs,
@@ -274,11 +369,46 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
     );
   }
 
+  // ---------------------------------------------------------------- mi música
+
+  /// "Mi música": solo lo tuyo, mientras escribes y sin internet.
+  Widget _mineResults() {
+    final q = _controller.text.trim();
+    if (_mine == null) return _Message(icon: LucideIcons.search, title: context.l10n.searchSearching, text: '', loading: true);
+    if (q.isEmpty) {
+      return _Message(
+        icon: LucideIcons.library,
+        title: context.l10n.searchMineStartTitle,
+        text: context.l10n.searchMineStartText,
+      );
+    }
+    final list = _mineMatches(q);
+    if (list.isEmpty) {
+      return _Message(
+        icon: LucideIcons.searchX,
+        title: context.l10n.searchMineNoneTitle,
+        text: context.l10n.searchMineNoneText,
+        action: FilledButton.icon(
+          onPressed: () => _setScope(SearchScope.youtube),
+          icon: const Icon(LucideIcons.search, size: 18),
+          label: Text(context.l10n.searchMineOnYoutube),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(top: 4, bottom: 16),
+      itemCount: list.length + 1,
+      itemBuilder: (_, i) => i == 0
+          ? _SectionLabel(context.l10n.searchInYourMusic)
+          : TrackTile(track: list[i - 1], onTap: () => ref.read(audioHandlerProvider).playTracks(list, i - 1)),
+    );
+  }
+
   // ---------------------------------------------------------------- otras pestañas
 
   Widget _futureTab<T>(Future<T>? future, int tab, Widget Function(T) builder) {
     if (future == null) {
-      return const _Message(icon: LucideIcons.search, title: 'Buscando en YouTube…', text: '', loading: true);
+      return _Message(icon: LucideIcons.search, title: context.l10n.searchSearching, text: '', loading: true);
     }
     return FutureBuilder<T>(
       future: future,
@@ -286,13 +416,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
         if (snap.hasError) {
           return _Message(
             icon: LucideIcons.circleAlert,
-            title: 'No se pudo buscar',
+            title: context.l10n.searchFailed,
             text: '${snap.error}',
-            action: FilledButton(onPressed: () => _retryTab(tab), child: const Text('Reintentar')),
+            action: FilledButton(onPressed: () => _retryTab(tab), child: Text(context.l10n.commonRetry)),
           );
         }
         if (!snap.hasData) {
-          return const _Message(icon: LucideIcons.search, title: 'Buscando en YouTube…', text: '', loading: true);
+          return _Message(icon: LucideIcons.search, title: context.l10n.searchSearching, text: '', loading: true);
         }
         return builder(snap.data as T);
       },
@@ -301,7 +431,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
 
   Widget _artistsList(List<YtArtist> artists) {
     if (artists.isEmpty) {
-      return const _Message(icon: LucideIcons.userX, title: 'Sin artistas', text: 'Prueba con otras palabras.');
+      return _Message(icon: LucideIcons.userX, title: context.l10n.searchNoArtists, text: context.l10n.searchTryOtherWords);
     }
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -327,7 +457,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
           ),
           subtitle: Text(a.followersText, style: const TextStyle(color: AppColors.textDim, fontSize: 13)),
           trailing: IconButton(
-            tooltip: 'Más opciones',
+            tooltip: context.l10n.searchMoreOptions,
             icon: const Icon(LucideIcons.ellipsisVertical, size: 20, color: AppColors.textDim),
             onPressed: () => showArtistMenu(context, ref, a.name, channel: a),
           ),
@@ -340,7 +470,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
 
   Widget _playlistsList(List<YtPlaylist> lists) {
     if (lists.isEmpty) {
-      return const _Message(icon: LucideIcons.listX, title: 'Sin listas', text: 'Prueba con otras palabras.');
+      return _Message(icon: LucideIcons.listX, title: context.l10n.searchNoPlaylists, text: context.l10n.searchTryOtherWords);
     }
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -352,21 +482,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> with SingleTickerPr
   Widget _albumsList(_Albums data) {
     final albums = data.albums;
     if (albums.isEmpty && _long.isEmpty) {
-      return const _Message(
+      return _Message(
         icon: LucideIcons.discAlbum,
-        title: 'Sin álbumes',
-        text: 'Busca el nombre de un artista para ver sus álbumes.',
+        title: context.l10n.searchNoAlbums,
+        text: context.l10n.searchNoAlbumsText,
       );
     }
     return ListView(
       padding: const EdgeInsets.only(top: 8, bottom: 16),
       children: [
         if (albums.isNotEmpty) ...[
-          _SectionLabel('Álbumes de ${data.artist!.name}'),
+          _SectionLabel(context.l10n.searchAlbumsOf(data.artist!.name)),
           for (final a in albums) PlaylistTile(playlist: a),
         ],
         if (_long.isNotEmpty) ...[
-          const _SectionLabel('Álbumes completos y en vivo (un solo video)'),
+          _SectionLabel(context.l10n.searchLongVideos),
           for (final t in _long)
             TrackTile(track: t, onTap: () => ref.read(audioHandlerProvider).playTracks([t], 0)),
         ],
@@ -404,7 +534,7 @@ class PlaylistTile extends StatelessWidget {
       title: Text(p.title,
           maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(
-        [p.isAlbum ? 'Álbum' : 'Lista', ?p.owner].join(' · '),
+        [p.isAlbum ? context.l10n.searchAlbum : context.l10n.searchPlaylist, ?p.owner].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: AppColors.textDim, fontSize: 13),
@@ -439,6 +569,42 @@ class _RoundImage extends StatelessWidget {
       );
 }
 
+/// Botones [Todo] [Mi música] [YouTube].
+class _ScopeBar extends StatelessWidget {
+  const _ScopeBar({required this.scope, required this.onChanged});
+  final SearchScope scope;
+  final ValueChanged<SearchScope> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+        child: Row(
+          children: [
+            for (final (s, label, icon) in [
+              (SearchScope.all, context.l10n.searchScopeAll, LucideIcons.layers),
+              (SearchScope.mine, context.l10n.searchScopeMine, LucideIcons.library),
+              (SearchScope.youtube, context.l10n.searchScopeYoutube, LucideIcons.globe),
+            ]) ...[
+              ChoiceChip(
+                avatar: Icon(icon, size: 16, color: scope == s ? AppColors.accentInk : AppColors.textDim),
+                showCheckmark: false,
+                label: Text(label),
+                selected: scope == s,
+                selectedColor: AppColors.accent,
+                labelStyle: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: scope == s ? AppColors.accentInk : AppColors.text,
+                ),
+                onSelected: (_) => onChanged(s),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      );
+}
+
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   final String text;
@@ -466,10 +632,10 @@ class _Footer extends StatelessWidget {
       child = TextButton.icon(
         onPressed: onRetry,
         icon: const Icon(LucideIcons.refreshCw, size: 18),
-        label: const Text('No se pudieron cargar más. Reintentar'),
+        label: Text(context.l10n.searchLoadMoreFailed),
       );
     } else if (done) {
-      child = Text('$count canciones · no hay más resultados',
+      child = Text(context.l10n.searchEndCount(count),
           style: const TextStyle(color: AppColors.textFaint, fontSize: 13));
     } else {
       child = Row(
@@ -477,7 +643,7 @@ class _Footer extends StatelessWidget {
         children: [
           const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent)),
           const SizedBox(width: 12),
-          Text(loading ? 'Cargando más canciones…' : 'Desliza para ver más',
+          Text(loading ? context.l10n.searchLoadingMore : context.l10n.searchSwipeForMore,
               style: const TextStyle(color: AppColors.textDim, fontSize: 13)),
         ],
       );
@@ -494,24 +660,24 @@ class _Recent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (recent.isEmpty) {
-      return const _Message(
+      return _Message(
         icon: LucideIcons.music,
-        title: 'Busca canciones, artistas o álbumes',
-        text: 'Los resultados vienen de YouTube.',
+        title: context.l10n.searchEmptyTitle,
+        text: context.l10n.searchEmptyText,
       );
     }
     return ListView(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
-          child: Text('Búsquedas recientes', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+          child: Text(context.l10n.searchRecent, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         ),
         for (final q in recent)
           ListTile(
             leading: const Icon(LucideIcons.history, size: 20),
             title: Text(q),
             trailing: IconButton(
-              tooltip: 'Quitar',
+              tooltip: context.l10n.searchRemove,
               icon: const Icon(LucideIcons.x, size: 18),
               onPressed: () => ref.read(appSettingsProvider.notifier).removeRecentSearch(q),
             ),

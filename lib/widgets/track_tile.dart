@@ -8,10 +8,12 @@ import '../core/title_parser.dart';
 import '../data/downloads/download_manager.dart';
 import '../data/models/track.dart';
 import '../features/search/search_screen.dart';
+import '../l10n/l10n.dart';
 import '../player/player_providers.dart';
 import 'artwork.dart';
 import 'playlist_picker.dart';
 import 'radio_actions.dart';
+import 'app_sheet.dart';
 
 /// Fila de canción: carátula, título, artista · duración, estado y menú.
 class TrackTile extends ConsumerWidget {
@@ -89,7 +91,7 @@ class TrackTile extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           subtitle ??
-                              [t.artist, if (t.duration != null) formatDuration(t.duration)].join(' · '),
+                              [artistLabel(t.artist), if (t.duration != null) formatDuration(t.duration)].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13, color: AppColors.textDim),
@@ -107,7 +109,7 @@ class TrackTile extends ConsumerWidget {
               ),
             trailing ??
                 IconButton(
-                  tooltip: 'Más opciones',
+                  tooltip: context.l10n.trackMoreOptions,
                   icon: const Icon(LucideIcons.ellipsisVertical, size: 20, color: AppColors.textDim),
                   onPressed: () => showTrackMenu(context, ref, t, onRemove: onRemove, removeLabel: removeLabel),
                 ),
@@ -130,7 +132,7 @@ class _LabelChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
-          text,
+          trackLabelText(text),
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
@@ -148,10 +150,10 @@ class _DownloadBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (text, color) = switch (status) {
-      DownloadStatus.queued => ('En cola', AppColors.textFaint),
-      DownloadStatus.downloading => (progress > 0 ? '$progress %' : 'Preparando', AppColors.accent),
-      DownloadStatus.processing => ('Guardando', AppColors.accent),
-      DownloadStatus.failed => ('Error', AppColors.danger),
+      DownloadStatus.queued => (context.l10n.trackQueued, AppColors.textFaint),
+      DownloadStatus.downloading => (progress > 0 ? '$progress %' : context.l10n.trackPreparing, AppColors.accent),
+      DownloadStatus.processing => (context.l10n.trackSaving, AppColors.accent),
+      DownloadStatus.failed => (context.l10n.trackDownloadError, AppColors.danger),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -164,6 +166,9 @@ class _DownloadBadge extends StatelessWidget {
   }
 }
 
+/// Etiqueta de video largo para mostrar (el valor interno 'En vivo' / 'Álbum completo' no se traduce).
+String trackLabelText(String label) => label == 'En vivo' ? l10n.trackLabelLive : l10n.trackLabelFullAlbum;
+
 /// Menú de una canción (también se abre con pulsación larga).
 Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
     {VoidCallback? onRemove, String? removeLabel}) {
@@ -173,11 +178,12 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
   final messenger = ScaffoldMessenger.of(context);
   final t = library.enrich(track);
   final task = downloads.task(t.id);
+  final s = context.l10n;
   void snack(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
 
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
+      scroll: false,
     context: context,
-    isScrollControlled: true,
     builder: (ctx) {
       void close() => Navigator.pop(ctx);
       return SafeArea(
@@ -189,7 +195,7 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                 leading: Artwork(track: t, size: 44),
                 title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
-                  [t.artist, ?t.album].join(' · '),
+                  [artistLabel(t.artist), ?t.album].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -198,11 +204,11 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
               ListTile(
                 leading: Icon(t.liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                     color: t.liked ? AppColors.like : null),
-                title: Text(t.liked ? 'Quitar de Tus me gusta' : 'Me gusta'),
+                title: Text(t.liked ? s.trackUnlike : s.trackLike),
                 onTap: () async {
                   close();
                   final liked = await handler.toggleLike(t);
-                  snack(liked ? 'Añadida a Tus me gusta' : 'Quitada de Tus me gusta');
+                  snack(liked ? s.trackLiked : s.trackUnliked);
                 },
               ),
               if (t.isLocal)
@@ -210,18 +216,18 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
               else if (t.isDownloaded)
                 ListTile(
                   leading: const Icon(LucideIcons.trash2),
-                  title: const Text('Borrar descarga'),
-                  subtitle: const Text('Seguirá sonando por internet'),
+                  title: Text(s.trackDeleteDownload),
+                  subtitle: Text(s.trackDeleteDownloadHint),
                   onTap: () async {
                     close();
                     await downloads.deleteDownload(t);
-                    snack('Descarga borrada');
+                    snack(s.trackDownloadDeleted);
                   },
                 )
               else if (task != null && task.status != DownloadStatus.failed)
                 ListTile(
                   leading: const Icon(LucideIcons.circleX),
-                  title: const Text('Cancelar descarga'),
+                  title: Text(s.trackCancelDownload),
                   onTap: () {
                     close();
                     downloads.cancel(t.id);
@@ -230,17 +236,17 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
               else
                 ListTile(
                   leading: const Icon(LucideIcons.download),
-                  title: Text(task == null ? 'Descargar' : 'Reintentar descarga'),
-                  subtitle: t.isLong ? Text('${t.label} · ${formatDuration(t.duration)}') : null,
+                  title: Text(task == null ? s.trackDownload : s.trackRetryDownload),
+                  subtitle: t.isLong ? Text('${trackLabelText(t.label!)} · ${formatDuration(t.duration)}') : null,
                   onTap: () {
                     close();
                     downloads.enqueue([t]);
-                    snack('Descargando "${t.title}"');
+                    snack(s.trackDownloading(t.title));
                   },
                 ),
               ListTile(
                 leading: const Icon(LucideIcons.listPlus),
-                title: const Text('Añadir a una lista'),
+                title: Text(s.trackAddToPlaylist),
                 onTap: () {
                   close();
                   showPlaylistPicker(context, ref, [t]);
@@ -249,7 +255,7 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
               if (onRemove != null)
                 ListTile(
                   leading: const Icon(LucideIcons.listMinus),
-                  title: Text(removeLabel ?? 'Quitar de esta lista'),
+                  title: Text(removeLabel ?? s.trackRemoveFromPlaylist),
                   onTap: () {
                     close();
                     onRemove();
@@ -257,27 +263,27 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                 ),
               ListTile(
                 leading: const Icon(LucideIcons.listStart),
-                title: const Text('Reproducir después'),
+                title: Text(s.trackPlayNext),
                 onTap: () {
                   close();
                   handler.playNext(t);
-                  snack('Sonará después de la actual');
+                  snack(s.trackPlayNextDone);
                 },
               ),
               ListTile(
                 leading: const Icon(LucideIcons.listEnd),
-                title: const Text('Añadir a la cola'),
+                title: Text(s.trackAddToQueue),
                 onTap: () {
                   close();
                   handler.addToQueue(t);
-                  snack('Añadida al final de la cola');
+                  snack(s.trackAddToQueueDone);
                 },
               ),
               if (!t.isRadio)
                 ListTile(
                   leading: const Icon(LucideIcons.radio),
-                  title: const Text('Iniciar radio'),
-                  subtitle: const Text('Esta canción y otras parecidas, sin fin'),
+                  title: Text(s.trackStartRadio),
+                  subtitle: Text(s.trackStartRadioHint),
                   onTap: () {
                     close();
                     startTrackRadio(context, ref, t);
@@ -285,8 +291,8 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                 ),
               ListTile(
                 leading: const Icon(LucideIcons.tag),
-                title: const Text('Género'),
-                subtitle: Text(t.genre ?? 'Sin género'),
+                title: Text(s.trackGenre),
+                subtitle: Text(t.genre ?? s.trackNoGenre),
                 onTap: () {
                   close();
                   showGenrePicker(context, ref, t);
@@ -295,7 +301,7 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
               if (t.artist != 'Artista desconocido') ...[
                 ListTile(
                   leading: const Icon(LucideIcons.mic),
-                  title: Text('Buscar más de ${t.artist}'),
+                  title: Text(s.trackMoreFrom(t.artist)),
                   onTap: () {
                     close();
                     goSearch(context, t.artist);
@@ -303,7 +309,7 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track track,
                 ),
                 ListTile(
                   leading: const Icon(LucideIcons.radioTower),
-                  title: Text('Radio de ${splitArtists(t.artist).firstOrNull ?? t.artist}'),
+                  title: Text(s.trackArtistRadio(splitArtists(t.artist).firstOrNull ?? t.artist)),
                   onTap: () {
                     close();
                     startArtistRadio(context, ref, splitArtists(t.artist).firstOrNull ?? t.artist);

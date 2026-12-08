@@ -1,17 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
+import '../l10n/l10n.dart';
 
 /// Aviso legal (el mismo del README).
-const legalPoints = [
-  'DR Music Free es un proyecto personal y educativo, sin fines de lucro. No tiene anuncios, '
-      'no cobra nada y no recoge tus datos.',
-  'Respeta los derechos de autor de artistas y sellos. No descargues ni compartas contenido '
-      'protegido sin permiso.',
-  'Respeta los Términos de servicio de YouTube. Eres responsable del uso que le des a la app.',
-  'Las letras provienen de LRCLIB y pertenecen a sus autores; solo se muestran para uso personal.',
-  'No está afiliado, patrocinado ni respaldado por YouTube ni Google.',
-];
+List<String> legalPoints(AppLocalizations t) => [
+      t.legalPoint1,
+      t.legalPoint2,
+      t.legalPoint3,
+      t.legalPoint4,
+      t.legalPoint5,
+    ];
 
 class LegalNotice extends StatelessWidget {
   const LegalNotice({super.key});
@@ -21,7 +20,7 @@ class LegalNotice extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final p in legalPoints)
+        for (final p in legalPoints(context.l10n))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Row(
@@ -46,16 +45,18 @@ Future<void> showLegalDialog(BuildContext context, VoidCallback onAccept) {
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
+      // Se desplaza si no cabe (letra grande, celular acostado).
+      scrollable: true,
       backgroundColor: AppColors.surface2,
-      title: const Text('Antes de empezar'),
-      content: const SingleChildScrollView(child: LegalNotice()),
+      title: Text(ctx.l10n.legalTitle),
+      content: const LegalNotice(),
       actions: [
         FilledButton(
           onPressed: () {
             onAccept();
             Navigator.pop(ctx);
           },
-          child: const Text('Entendido'),
+          child: Text(ctx.l10n.legalAccept),
         ),
       ],
     ),

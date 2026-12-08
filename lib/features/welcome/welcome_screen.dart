@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../core/app_settings.dart';
+import '../../l10n/l10n.dart';
 import '../../widgets/app_logo.dart';
 
 /// Bienvenida (una sola vez): qué es la app y cómo quiere el usuario que lo saludemos.
@@ -83,21 +84,21 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               children: [
                 const Center(child: AppLogo(size: 88)),
                 const SizedBox(height: 22),
-                const Text(
-                  'Te damos la bienvenida a DR Music Free',
+                Text(
+                  context.l10n.welcomeTitle,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
+                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Gratis, sin anuncios y de código abierto.',
+                Text(
+                  context.l10n.welcomeSubtitle,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textDim, fontSize: 16),
+                  style: const TextStyle(color: AppColors.textDim, fontSize: 16),
                 ),
                 const SizedBox(height: 30),
-                feature(LucideIcons.music, 'Música de YouTube', 'Busca, escucha y descarga para oír sin internet.'),
-                feature(LucideIcons.radio, 'Radio de todo el mundo', 'Gira el globo y escucha emisoras en vivo de cualquier ciudad.'),
-                feature(LucideIcons.micVocal, 'Letras y karaoke', 'Letras sincronizadas que avanzan con la canción.'),
+                feature(LucideIcons.music, context.l10n.welcomeYtTitle, context.l10n.welcomeYtText),
+                feature(LucideIcons.radio, context.l10n.welcomeRadioTitle, context.l10n.welcomeRadioText),
+                feature(LucideIcons.micVocal, context.l10n.welcomeLyricsTitle, context.l10n.welcomeLyricsText),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _name,
@@ -105,10 +106,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   textInputAction: TextInputAction.done,
                   maxLength: 24,
                   onSubmitted: (_) => _start(),
-                  decoration: const InputDecoration(
-                    labelText: '¿Cómo quieres que te saludemos?',
-                    hintText: 'Tu nombre (opcional)',
-                    prefixIcon: Icon(LucideIcons.userRound, size: 20),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.welcomeNameLabel,
+                    hintText: context.l10n.welcomeNameHint,
+                    prefixIcon: const Icon(LucideIcons.userRound, size: 20),
                     counterText: '',
                   ),
                 ),
@@ -116,13 +117,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 FilledButton(
                   onPressed: _start,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  child: const Text('Empezar', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  child: Text(context.l10n.welcomeStart, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Tu nombre solo se guarda en este celular.',
+                Text(
+                  context.l10n.welcomeNamePrivacy,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textFaint, fontSize: 12),
+                  style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
                 ),
               ],
             ),

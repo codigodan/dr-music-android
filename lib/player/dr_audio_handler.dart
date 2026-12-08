@@ -14,6 +14,7 @@ import '../data/radio/radio_repository.dart';
 import '../data/radio/radio_station.dart';
 import '../data/recommendations/recommender.dart';
 import '../data/youtube/youtube_repository.dart';
+import '../l10n/l10n.dart';
 
 /// Canción que se está preparando (resolviendo su enlace con yt-dlp).
 class Preparing {
@@ -245,7 +246,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
               MediaControl.skipToNext,
               MediaControl.custom(
                 androidIcon: fav ? 'drawable/ic_heart_filled' : 'drawable/ic_heart',
-                label: fav ? 'Quitar de emisoras favoritas' : 'Emisora favorita',
+                label: fav ? l10n.playerUnfavoriteStation : l10n.playerFavoriteStation,
                 name: 'like',
               ),
             ]
@@ -256,7 +257,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
         if (current != null)
           MediaControl.custom(
             androidIcon: current!.liked ? 'drawable/ic_heart_filled' : 'drawable/ic_heart',
-            label: current!.liked ? 'Quitar de Tus me gusta' : 'Me gusta',
+            label: current!.liked ? l10n.playerUnlike : l10n.playerLike,
             name: 'like',
           ),
       ],
@@ -287,6 +288,12 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       speed: _player.speed,
       queueIndex: station == null && _index >= 0 ? _index : null,
     ));
+  }
+
+  /// Canción para la notificación: "Artista desconocido" sale en el idioma de la app.
+  MediaItem _mediaItemOf(Track t) {
+    final item = t.toMediaItem();
+    return item.artist == null ? item : item.copyWith(artist: artistLabel(item.artist!));
   }
 
   void _publishQueue() => queue.add([for (final t in _tracks) t.toMediaItem()]);
@@ -484,12 +491,12 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       unawaited(coverFinder.coverFor(t).then((art) {
         if (art == null || token != _loadToken || _index != i || _tracks[i].id != t.id) return;
         _tracks[i] = _tracks[i].copyWith(artUri: art);
-        mediaItem.add(_tracks[i].toMediaItem().copyWith(duration: mediaItem.value?.duration));
+        mediaItem.add(_mediaItemOf(_tracks[i]).copyWith(duration: mediaItem.value?.duration));
       }));
     }
     final sw = Stopwatch()..start();
     _wantPlay = true;
-    mediaItem.add(t.toMediaItem());
+    mediaItem.add(_mediaItemOf(t));
     preparing.add(Preparing(t, DateTime.now()));
     _broadcast();
     unawaited(_player.pause());
@@ -534,7 +541,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       preparing.add(null);
       _wantPlay = false;
       _broadcast();
-      errors.add('No se pudo reproducir "${t.title}": $e');
+      errors.add(l10n.playerPlayError(t.title, '$e'));
       debugPrint('DRTIME error ${t.id}: $e');
     }
   }
@@ -544,7 +551,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     preparing.add(null);
     _wantPlay = false;
     _broadcast();
-    errors.add('"${t.title}" ya no está en el celular.');
+    errors.add(l10n.playerLocalMissing(t.title));
   }
 
   void _startedOk(Track t, int token, Stopwatch sw, StreamSource source, {required bool offline}) {
@@ -651,14 +658,14 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       preparing.add(null);
       _wantPlay = false;
       _broadcast();
-      errors.add('No se pudo conectar con "${s.shortName}". Prueba otra emisora.');
+      errors.add(l10n.playerStationError(s.shortName));
     }
   }
 
   void _reconnectRadio() {
     if (_trySkipBroken()) return;
     if (_retried || !_wantPlay) {
-      if (_wantPlay) errors.add('Se cortó la radio. Revisa tu conexión.');
+      if (_wantPlay) errors.add(l10n.playerRadioCut);
       _wantPlay = false;
       _broadcast();
       return;
@@ -690,7 +697,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     final cur = current;
     if (cur != null) {
       final m = mediaItem.value;
-      final updated = cur.toMediaItem();
+      final updated = _mediaItemOf(cur);
       mediaItem.add(m?.duration != null && updated.duration == null ? updated.copyWith(duration: m!.duration) : updated);
     }
     _publishQueue();
@@ -801,7 +808,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     if (t == null || preparing.value != null) return;
     debugPrint('DRTIME error durante la reproducción ${t.id}: $e');
     if (_retried) {
-      errors.add('Se interrumpió "${t.title}". Revisa tu conexión.');
+      errors.add(l10n.playerInterrupted(t.title));
       return;
     }
     _retried = true;

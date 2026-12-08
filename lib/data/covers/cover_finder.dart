@@ -194,7 +194,7 @@ class CoverFinder {
     if (yt == null) return null;
     final results = await yt.searchPage([?artist, title].join(' '), 0);
     for (final r in results.take(5)) {
-      if (!r.isLong && matches(title, null, r.title, r.artist)) return 'https://i.ytimg.com/vi/${r.id}/hq720.jpg';
+      if (!r.isLong && matches(title, artist, r.title, r.artist)) return 'https://i.ytimg.com/vi/${r.id}/hq720.jpg';
     }
     return null;
   }
@@ -244,9 +244,10 @@ Set<String> _words(String s) =>
 bool matches(String title, String? artist, String rTitle, String rArtist) {
   final want = _words(title), got = _words(rTitle);
   if (want.isEmpty || got.isEmpty) return false;
+  // Sin artista solo vale el mismo título (con artista basta con que se parezca).
+  if (artist == null) return want.length == got.length && want.containsAll(got);
   final common = want.intersection(got).length;
   if (common / want.length < .6 || common / got.length < .4) return false;
-  if (artist == null) return true;
   final a = _words(artist), ra = _words(rArtist);
   return a.isEmpty || a.intersection(ra).isNotEmpty;
 }

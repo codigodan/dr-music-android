@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../../core/title_parser.dart';
+import '../../l10n/l10n.dart';
 import '../models/track.dart';
 
 /// Error de yt-dlp con un mensaje legible.
@@ -33,10 +34,10 @@ class YtDlpException implements Exception {
   /// Mensaje para mostrar en la app.
   @override
   String toString() {
-    if (isNetwork) return 'Sin conexión a internet. Revisa tu Wi-Fi o tus datos e intenta de nuevo.';
-    if (isUnavailable) return 'Este video no está disponible.';
+    if (isNetwork) return l10n.ytErrorNetwork;
+    if (isUnavailable) return l10n.ytErrorUnavailable;
     if (message.contains('Sign in') || message.contains('403')) {
-      return 'YouTube rechazó la solicitud. Prueba "Actualizar YouTube (yt-dlp)" en Ajustes.';
+      return l10n.ytErrorRejected;
     }
     return message;
   }

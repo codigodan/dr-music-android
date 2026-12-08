@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/lyrics/lyrics.dart';
 import '../../data/models/track.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../system/system_channel.dart';
 import '../../widgets/artwork.dart';
@@ -72,8 +73,8 @@ class _KaraokeScreenState extends ConsumerState<KaraokeScreen> {
       stage = ListView(
         padding: const EdgeInsets.fromLTRB(28, 90, 28, 140),
         children: [
-          const Text('Letra sin sincronizar',
-              textAlign: TextAlign.center, style: TextStyle(color: AppColors.textFaint, fontSize: 14)),
+          Text(context.l10n.lyricsUnsynced,
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textFaint, fontSize: 14)),
           const SizedBox(height: 16),
           Text(data.plain,
               textAlign: TextAlign.center,
@@ -178,7 +179,7 @@ class _TopBar extends ConsumerWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Salir del karaoke',
+            tooltip: context.l10n.karaokeExit,
             iconSize: 28,
             icon: const Icon(LucideIcons.x),
             onPressed: () => Navigator.of(context).maybePop(),
@@ -192,12 +193,12 @@ class _TopBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t?.title ?? 'Nada sonando',
+                Text(t?.title ?? context.l10n.karaokeNothingPlaying,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 if (t != null)
-                  Text(t.artist,
+                  Text(artistLabel(t.artist),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 14, color: AppColors.textDim)),
@@ -206,7 +207,7 @@ class _TopBar extends ConsumerWidget {
           ),
           if (t != null && lyrics?.status == LyricsStatus.synced)
             IconButton(
-              tooltip: 'Ajustar sincronía',
+              tooltip: context.l10n.lyricsAdjustSync,
               icon: const Icon(LucideIcons.timer),
               onPressed: () => showSyncSheet(context, ref, t),
             ),
@@ -250,11 +251,11 @@ class _Controls extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          btn(LucideIcons.skipBack, 'Anterior', h.skipToPrevious),
-          btn(playing ? LucideIcons.pause : LucideIcons.play, playing ? 'Pausar' : 'Reproducir',
+          btn(LucideIcons.skipBack, context.l10n.playPrevious, h.skipToPrevious),
+          btn(playing ? LucideIcons.pause : LucideIcons.play, playing ? context.l10n.playPause : context.l10n.commonPlay,
               playing ? h.pause : h.play,
               main: true),
-          btn(LucideIcons.skipForward, 'Siguiente', h.skipToNext),
+          btn(LucideIcons.skipForward, context.l10n.playNext, h.skipToNext),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/playlist_picker.dart';
 import '../../widgets/track_tile.dart';
@@ -17,10 +18,10 @@ class HistoryScreen extends ConsumerWidget {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(d.year, d.month, d.day);
     final diff = today.difference(day).inDays;
-    if (diff == 0) return 'Hoy';
-    if (diff == 1) return 'Ayer';
-    const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-    return '${d.day} ${months[d.month - 1]}${d.year != now.year ? ' ${d.year}' : ''}';
+    if (diff == 0) return l10n.histToday;
+    if (diff == 1) return l10n.histYesterday;
+    final month = l10n.histMonths.split(',')[d.month - 1];
+    return d.year != now.year ? l10n.histDateYear(d.day, month, d.year) : l10n.histDate(d.day, month);
   }
 
   @override
@@ -28,25 +29,25 @@ class HistoryScreen extends ConsumerWidget {
     final history = ref.watch(historyProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Historial'),
+        title: Text(context.l10n.histTitle),
         actions: [
           IconButton(
-            tooltip: 'Borrar historial',
+            tooltip: context.l10n.histClear,
             icon: const Icon(LucideIcons.trash2),
             onPressed: () async {
               final ok = await confirm(context,
-                  title: 'Borrar historial',
-                  text: 'Se borran todas las escuchas y los conteos. Los mixes empezarán de cero.');
+                  title: context.l10n.histClear,
+                  text: context.l10n.histClearText);
               if (ok) await ref.read(libraryProvider).clearHistory();
             },
           ),
         ],
       ),
       body: switch (history) {
-        AsyncData(:final value) when value.isEmpty => const EmptyMessage(
+        AsyncData(:final value) when value.isEmpty => EmptyMessage(
             icon: LucideIcons.history,
-            title: 'Historial vacío',
-            text: 'Aquí aparecen las canciones que escuchas.',
+            title: context.l10n.histEmptyTitle,
+            text: context.l10n.histEmptyText,
           ),
         AsyncData(:final value) => ListView.builder(
             padding: const EdgeInsets.only(bottom: 24),
@@ -67,7 +68,7 @@ class HistoryScreen extends ConsumerWidget {
                     ),
                   TrackTile(
                     track: r.track,
-                    subtitle: '${r.track.artist} · $time${r.counted ? '' : ' · saltada'}',
+                    subtitle: '${artistLabel(r.track.artist)} · $time${r.counted ? '' : ' · ${context.l10n.histSkipped}'}',
                     onTap: () => playCollection(ref, [r.track]),
                   ),
                 ],

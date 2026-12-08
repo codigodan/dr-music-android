@@ -9,9 +9,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/router.dart';
 import 'app/splash.dart';
+import 'app/test_hooks.dart';
 import 'app/theme.dart';
+import 'widgets/app_backdrop.dart';
 import 'core/app_settings.dart';
 import 'data/covers/cover_finder.dart';
+import 'data/genres/genre_finder.dart';
 import 'data/downloads/download_manager.dart';
 import 'data/library/library_repository.dart';
 import 'data/local/local_music.dart';
@@ -24,12 +27,17 @@ import 'data/lyrics/lyrics.dart';
 import 'data/youtube/youtube_repository.dart';
 import 'data/youtube/ytdlp.dart';
 import 'dev/autotest.dart';
+import 'l10n/l10n.dart';
 import 'dev/autotest_cold.dart';
 import 'dev/autotest_f2.dart';
 import 'dev/autotest_f3.dart';
 import 'dev/autotest_f4.dart';
 import 'dev/autotest_extras.dart';
 import 'dev/autotest_cd.dart';
+import 'dev/autotest_fondo.dart';
+import 'dev/autotest_generos.dart';
+import 'dev/autotest_hojas.dart';
+import 'dev/autotest_lang.dart';
 import 'dev/autotest_f5.dart';
 import 'dev/autotest_reco.dart';
 import 'dev/diag_download.dart';
@@ -55,7 +63,7 @@ Future<void> main() async {
     for (final k in ['settings.legalAccepted', 'settings.batteryPromptShown']) k: prefs.getBool(k) ?? false,
   };
   final savedRecent = prefs.getStringList('search.recent');
-  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled || f5TestEnabled || cdTestEnabled) {
+  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled || f5TestEnabled || cdTestEnabled || langTestEnabled || sheetsTestEnabled || fondoTestEnabled || generosTestEnabled) {
     // La prueba automática no debe abrir los diálogos de primera vez.
     await prefs.setBool('settings.legalAccepted', true);
     await prefs.setBool('settings.batteryPromptShown', true);
@@ -81,27 +89,35 @@ Future<void> main() async {
   // Música del celular: se lee al arrancar si ya hay permiso (si no, se pide en la Biblioteca).
   unawaited(() async {
     if (await localMusic.hasPermission()) library.setLocalSongs(await localMusic.scan());
+    // Géneros automáticos: después de leer la música del celular, en segundo plano.
+    if (!autotestEnabled && !fondoTestEnabled && !generosTestEnabled) genreFinder.start(library);
   }().catchError((Object e) => debugPrint('música local: $e')));
+  genreFinder.enabled = () => prefs.getBool(AppSettingsNotifier.kAutoGenres) ?? true;
   final radio = RadioRepository(library.database);
   await radio.load();
   final radioApi = RadioBrowser();
   unawaited(loadCountryNames());
   final lyrics = LyricsStore(library.database);
 
+  // Textos de la notificación y de los errores en el idioma elegido (la app lo vuelve a
+  // poner al construirse y al cambiar de idioma).
+  l10n = lookupAppLocalizations(
+      resolveLocale(prefs.getString('settings.language') ?? 'system', WidgetsBinding.instance.platformDispatcher.locales));
+
   final session = await AudioSession.instance;
   await session.configure(const AudioSessionConfiguration.music());
 
   final handler = await AudioService.init(
     builder: () => DrAudioHandler(repo, library, radio, radioApi),
-    config: const AudioServiceConfig(
+    config: AudioServiceConfig(
       androidNotificationChannelId: 'com.drmusic.free.playback',
-      androidNotificationChannelName: 'Reproducción',
-      androidNotificationChannelDescription: 'Controles de la música que está sonando',
+      androidNotificationChannelName: l10n.coreNotificationChannel,
+      androidNotificationChannelDescription: l10n.coreNotificationChannelDescription,
       androidNotificationIcon: 'drawable/ic_stat_music',
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
-      fastForwardInterval: Duration(seconds: 10),
-      rewindInterval: Duration(seconds: 10),
+      fastForwardInterval: const Duration(seconds: 10),
+      rewindInterval: const Duration(seconds: 10),
     ),
   );
 
@@ -154,6 +170,14 @@ Future<void> main() async {
     unawaited(runF5Test(handler, repo));
   } else if (cdTestEnabled) {
     unawaited(runCdTest(handler, library));
+  } else if (langTestEnabled) {
+    unawaited(runLangTest());
+  } else if (generosTestEnabled) {
+    unawaited(runGenerosTest(library));
+  } else if (fondoTestEnabled) {
+    unawaited(runFondoTest(handler, library));
+  } else if (sheetsTestEnabled) {
+    unawaited(runSheetsTest(handler, library));
   } else if (extrasTestEnabled) {
     unawaited(runExtrasTest(handler, repo, library, radio, lyrics, prefs));
   } else if (recoTestEnabled) {
@@ -169,21 +193,35 @@ Future<void> main() async {
   }
 }
 
-class DrMusicApp extends StatelessWidget {
+final _theme = buildTheme();
+final _blackTheme = buildTheme(black: true);
+
+class DrMusicApp extends ConsumerWidget {
   const DrMusicApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = ref.watch(appSettingsProvider.select((s) => s.language));
+    final locale = resolveLocale(language, WidgetsBinding.instance.platformDispatcher.locales);
+    // Textos fuera de los widgets (notificación, errores) en el mismo idioma.
+    l10n = lookupAppLocalizations(locale);
+    final black = ref.watch(appSettingsProvider.select((s) => s.background == 'negro'));
+    final theme = black ? _blackTheme : _theme;
     return MaterialApp.router(
       title: 'DR Music Free',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      darkTheme: buildTheme(),
+      theme: theme,
+      darkTheme: theme,
       themeMode: ThemeMode.dark,
       routerConfig: appRouter,
-      locale: const Locale('es'),
-      supportedLocales: const [Locale('es')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // El fondo elegido en Ajustes va detrás de todas las pantallas.
+      builder: (context, child) => applyDebugTextScale(
+        context,
+        Stack(fit: StackFit.expand, children: [const AppBackdrop(), ?child]),
+      ),
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
     );
   }
 }

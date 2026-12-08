@@ -1,3 +1,4 @@
+import '../../l10n/l10n.dart';
 import '../models/track.dart';
 import 'world.dart';
 
@@ -53,7 +54,7 @@ class RadioStation {
     return n.trim();
   }
 
-  /// "🇨🇴 Colombia" (país en español con bandera), o null si no se sabe.
+  /// "🇨🇴 Colombia" (país en el idioma de la app, con bandera), o null si no se sabe.
   String? get place {
     final code = countryCode?.toUpperCase();
     if (code == null || code.length != 2) return country == null ? null : countryName(null, country!);
@@ -145,7 +146,7 @@ class RadioStation {
   Track toTrack() => Track(
         id: '${Track.radioPrefix}$uuid',
         title: shortName,
-        artist: ['Radio en vivo', ?(country == null ? null : countryName(countryCode, country!))].join(' · '),
+        artist: [l10n.radioLive, ?(country == null ? null : countryName(countryCode, country!))].join(' · '),
         artUri: favicon,
       );
 
@@ -158,9 +159,14 @@ class RadioStation {
 
 /// País de Radio Browser.
 class RadioCountry {
-  const RadioCountry(this.code, this.name, this.stations);
+  const RadioCountry(this.code, this.apiName, this.stations);
   final String code;
-  final String name;
+
+  /// Nombre que manda Radio Browser (en inglés); se usa si Android no conoce el país.
+  final String apiName;
+
+  /// Nombre en el idioma actual de la app (se calcula al mostrarlo: cambia con el idioma).
+  String get name => countryName(code, apiName);
   final int stations;
 
   String get continent => continentOf(code);
@@ -171,9 +177,12 @@ String flagOf(String code) => code.length != 2
     ? '🌐'
     : String.fromCharCodes(code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 65));
 
-/// Nombre del país en español (Radio Browser los da en inglés).
-String countryName(String? code, String fallback) =>
-    _es[code?.toUpperCase()] ?? androidCountryNames[code?.toUpperCase()] ?? fallback;
+/// Nombre del país en el idioma de la app (Radio Browser los da en inglés).
+String countryName(String? code, String fallback) {
+  final c = code?.toUpperCase();
+  final lang = l10n.localeName;
+  return (lang == 'es' ? _es[c] : null) ?? androidCountryNames[lang]?[c] ?? fallback;
+}
 
 const _es = {
   'CO': 'Colombia', 'MX': 'México', 'AR': 'Argentina', 'CL': 'Chile', 'PE': 'Perú', 'EC': 'Ecuador',

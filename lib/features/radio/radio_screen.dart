@@ -6,16 +6,36 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/models/track.dart';
 import '../../data/radio/radio_station.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
 import 'globe_screen.dart';
 import 'world_screen.dart';
+import '../../widgets/app_sheet.dart';
 
 /// Género rápido: texto en pantalla y etiquetas de Radio Browser.
 class _Genre {
   const _Genre(this.label, this.tags, {this.world = false});
   final String label;
   final List<String> tags;
+
+  /// Texto en pantalla en el idioma de la app ([label] queda en español como id).
+  String text(AppLocalizations t) => switch (label) {
+        'Reguetón' => t.radioGenreReggaeton,
+        'Baladas' => t.radioGenreBallads,
+        'Popular' => t.radioGenrePopular,
+        'Rancheras' => t.radioGenreRancheras,
+        'Cristiana' => t.radioGenreChristian,
+        'Noticias' => t.radioGenreNews,
+        'Clásica' => t.radioGenreClassical,
+        'Rock clásico' => t.radioGenreClassicRock,
+        'Soul y R&B' => t.radioGenreSoulRnb,
+        'Electrónica' => t.radioGenreElectronic,
+        'Años 80' => t.radioGenre80s,
+        'Años 90' => t.radioGenre90s,
+        'Noticias del mundo' => t.radioGenreWorldNews,
+        _ => label,
+      };
 
   /// Los del mundo se buscan en todos los países (k-pop casi no hay en Colombia).
   final bool world;
@@ -129,10 +149,11 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
     ref.listen(radioCountryProvider, (_, _) => _run());
     final searching = _results != null;
     final countryLabel = countryName(country, country);
+    final t = context.l10n;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Radio en vivo'),
+        title: Text(t.radioLive),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -154,10 +175,10 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: _search,
                 decoration: InputDecoration(
-                  hintText: 'Emisora o género (salsa, noticias…)',
+                  hintText: t.radioSearchHint,
                   prefixIcon: const Icon(LucideIcons.search, size: 20),
                   suffixIcon: searching
-                      ? IconButton(tooltip: 'Borrar', icon: const Icon(LucideIcons.x, size: 20), onPressed: _clear)
+                      ? IconButton(tooltip: t.radioClear, icon: const Icon(LucideIcons.x, size: 20), onPressed: _clear)
                       : null,
                 ),
               ),
@@ -197,12 +218,12 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        _genre != null ? _genre!.label : '"$_query"',
+                        _genre != null ? _genre!.text(t) : '"$_query"',
                         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                       ),
                     ),
                     FilterChip(
-                      label: Text(_worldwide ? 'Todo el mundo' : 'Solo $countryLabel'),
+                      label: Text(_worldwide ? t.radioWorldwide : t.radioOnlyIn(countryLabel)),
                       avatar: Icon(_worldwide ? LucideIcons.globe : LucideIcons.mapPin, size: 16),
                       selected: _worldwide,
                       onSelected: (v) {
@@ -214,10 +235,10 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
                 ),
               ),
             ),
-            _StationsFuture(future: _results!, empty: 'No se encontraron emisoras. Prueba en "Todo el mundo".'),
+            _StationsFuture(future: _results!, empty: t.radioNoResults),
           ] else ...[
             const _SavedSection(),
-            SliverToBoxAdapter(child: _Header('Populares en $countryLabel')),
+            SliverToBoxAdapter(child: _Header(t.radioPopularIn(countryLabel))),
             _TopStations(country: country),
           ],
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -239,7 +260,7 @@ extension on _RadioScreenState {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: FilterChip(
                   avatar: icon == null || _genre == g ? null : Icon(icon, size: 14),
-                  label: Text(g.label),
+                  label: Text(g.text(context.l10n)),
                   selected: _genre == g,
                   onSelected: (_) => _pickGenre(g),
                 ),
@@ -271,13 +292,14 @@ class _SavedSection extends ConsumerWidget {
     return SliverList.list(
       children: [
         if (favs.isNotEmpty) ...[
-          const _Header('Emisoras favoritas'),
+          _Header(context.l10n.radioFavorites),
           for (var i = 0; i < favs.length; i++) StationTile(stations: favs, index: i),
         ],
         if (recent.isNotEmpty) ...[
-          const _Header('Escuchadas hace poco'),
+          _Header(context.l10n.radioRecent),
           SizedBox(
-            height: 150,
+            // Carátula de 100 + dos líneas de nombre: el alto crece con la letra grande.
+            height: 100 + 6 + 12 + 4 + MediaQuery.textScalerOf(context).scale(13) * 1.2 * 2,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -288,11 +310,11 @@ class _SavedSection extends ConsumerWidget {
           ),
         ],
         if (favs.isEmpty && recent.isEmpty)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Text(
-              'Toca una emisora para escucharla. Con el corazón ♡ la guardas en tus favoritas.',
-              style: TextStyle(color: AppColors.textDim),
+              context.l10n.radioEmptyHint,
+              style: const TextStyle(color: AppColors.textDim),
             ),
           ),
       ],
@@ -334,7 +356,7 @@ class _TopStations extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final top = ref.watch(radioTopProvider(country));
     return top.when(
-      data: (list) => _list(list, 'No hay emisoras para este país.'),
+      data: (list) => _list(list, context.l10n.radioNoCountryStations),
       loading: () => const _Loading(),
       error: (e, _) => _ErrorBox(onRetry: () => ref.invalidate(radioTopProvider(country))),
     );
@@ -390,9 +412,9 @@ class _ErrorBox extends StatelessWidget {
             children: [
               const Icon(LucideIcons.wifiOff, color: AppColors.textFaint, size: 32),
               const SizedBox(height: 8),
-              const Text('No se pudo cargar la radio. Revisa tu conexión.',
-                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.textDim)),
-              if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Reintentar')),
+              Text(context.l10n.radioLoadError,
+                  textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textDim)),
+              if (onRetry != null) TextButton(onPressed: onRetry, child: Text(context.l10n.commonRetry)),
             ],
           ),
         ),
@@ -428,13 +450,13 @@ class StationTile extends ConsumerWidget {
         style: TextStyle(fontWeight: FontWeight.w600, color: playing ? AppColors.accent : null),
       ),
       subtitle: Text(
-        [if (playing) 'Sonando', if (details.isNotEmpty) details].join(' · '),
+        [if (playing) context.l10n.radioPlaying, if (details.isNotEmpty) details].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: AppColors.textDim, fontSize: 13),
       ),
       trailing: IconButton(
-        tooltip: fav ? 'Quitar de favoritas' : 'Emisora favorita',
+        tooltip: fav ? context.l10n.radioRemoveFavorite : context.l10n.radioAddFavorite,
         icon: Icon(fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
             color: fav ? AppColors.like : AppColors.textDim),
         onPressed: () => ref.read(radioRepositoryProvider).toggleFavorite(s),
@@ -445,9 +467,9 @@ class StationTile extends ConsumerWidget {
 }
 
 /// Elegir país (lista de Radio Browser con buscador).
-Future<void> showCountryPicker(BuildContext context, WidgetRef ref) => showModalBottomSheet<void>(
+Future<void> showCountryPicker(BuildContext context, WidgetRef ref) => showAppSheet<void>(
+      scroll: false,
       context: context,
-      isScrollControlled: true,
       builder: (_) => const _CountryPicker(),
     );
 
@@ -479,17 +501,18 @@ class _CountryPickerState extends ConsumerState<_CountryPicker> {
       maxChildSize: .95,
       builder: (_, scroll) => Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('País', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              child: Text(context.l10n.radioCountry, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
-              decoration: const InputDecoration(hintText: 'Buscar país', prefixIcon: Icon(LucideIcons.search, size: 20)),
+              decoration: InputDecoration(
+                  hintText: context.l10n.radioSearchCountry, prefixIcon: const Icon(LucideIcons.search, size: 20)),
               onChanged: (v) => setState(() => _filter = _plain(v.trim())),
             ),
           ),
@@ -499,7 +522,7 @@ class _CountryPickerState extends ConsumerState<_CountryPicker> {
               error: (_, _) => Center(
                 child: TextButton(
                   onPressed: () => ref.invalidate(radioCountriesProvider),
-                  child: const Text('No se pudo cargar. Reintentar'),
+                  child: Text(context.l10n.radioLoadErrorRetry),
                 ),
               ),
               data: (list) {
@@ -512,7 +535,7 @@ class _CountryPickerState extends ConsumerState<_CountryPicker> {
                     return ListTile(
                       leading: Text(flagOf(c.code), style: const TextStyle(fontSize: 24)),
                       title: Text(c.name),
-                      subtitle: Text('${c.stations} emisoras'),
+                      subtitle: Text(context.l10n.radioStationCount(c.stations)),
                       trailing: c.code == current ? const Icon(LucideIcons.check, color: AppColors.accent) : null,
                       onTap: () {
                         ref.read(radioCountryProvider.notifier).set(c.code);

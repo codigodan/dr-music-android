@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../l10n/l10n.dart';
 import 'radio_browser.dart';
 import 'radio_station.dart';
 
@@ -47,7 +48,7 @@ class GlobePlace {
 
   /// Ciudad, o el país en español (se calcula al mostrarlo: los nombres que da Android
   /// no están en el isolate donde se agrupan las emisoras).
-  String get name => city ?? (countryCode == null ? 'Sin nombre' : countryName(countryCode, countryCode!));
+  String get name => city ?? (countryCode == null ? l10n.globeNoName : countryName(countryCode, countryCode!));
   final String? countryCode;
   final List<RadioStation> stations;
   final double sinLat, cosLat, sinLon, cosLon;

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../l10n/l10n.dart';
 import '../library/library_repository.dart';
 import '../models/track.dart';
 import '../youtube/ytdlp.dart';
@@ -188,7 +189,7 @@ class DownloadManager extends ChangeNotifier {
       _tasks.remove(t.id);
       _doneInSession++;
       debugPrint('DRDL listo ${t.id} en ${sw.elapsedMilliseconds} ms: ${r.ext} ${r.size} bytes ${r.uri}');
-      messages.add('Descargada: ${r.track ?? t.title}');
+      messages.add(l10n.dlDoneMessage(r.track ?? t.title));
     } catch (e) {
       if (_cancelled.remove(t.id)) return;
       if (_requeued.remove(t.id)) {
@@ -201,7 +202,7 @@ class DownloadManager extends ChangeNotifier {
       task
         ..status = DownloadStatus.failed
         ..error = '$e';
-      messages.add('No se pudo descargar "${t.title}": $e');
+      messages.add(l10n.dlFailedMessage(t.title, '$e'));
     } finally {
       _running--;
       _persist();
@@ -232,7 +233,7 @@ class DownloadManager extends ChangeNotifier {
     }
     final current = active.where((t) => t.status != DownloadStatus.queued).firstOrNull ?? active.first;
     final total = active.length + _doneInSession;
-    final text = '${_doneInSession + 1} de $total · ${current.track.title}';
+    final text = l10n.dlNotification(_doneInSession + 1, total, current.track.title);
     final progress = current.status == DownloadStatus.downloading ? current.progress.round() : -1;
     unawaited(_yt.notifyDownloads(text, progress).catchError((_) {}));
   }

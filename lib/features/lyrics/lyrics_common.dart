@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/lyrics/lyrics.dart';
 import '../../data/models/track.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import 'manual_lyrics.dart';
+import '../../widgets/app_sheet.dart';
 
 /// Canción que suena (null si no hay nada o es la radio).
 Track? currentSong(WidgetRef ref) {
@@ -40,12 +42,12 @@ mixin PlaybackClock<T extends ConsumerStatefulWidget> on ConsumerState<T>, Singl
   }
 }
 
-const _messages = {
-  LyricsStatus.none: 'No encontramos la letra de esta canción.',
-  LyricsStatus.instrumental: 'Es una canción instrumental: no tiene letra.',
-  LyricsStatus.disabled: 'La búsqueda de letras está apagada. Puedes activarla en Ajustes.',
-  LyricsStatus.offline: 'Sin conexión a internet. La letra se buscará cuando vuelva la conexión.',
-  LyricsStatus.unavailable: 'El servicio de letras no responde ahora. Prueba otra vez en un rato.',
+Map<LyricsStatus, String> _messages(AppLocalizations s) => {
+  LyricsStatus.none: s.lyricsNone,
+  LyricsStatus.instrumental: s.lyricsInstrumental,
+  LyricsStatus.disabled: s.lyricsDisabled,
+  LyricsStatus.offline: s.lyricsOffline,
+  LyricsStatus.unavailable: s.lyricsUnavailable,
 };
 
 /// Mensaje cuando no hay letra que mostrar (o mientras se busca).
@@ -61,7 +63,7 @@ class LyricsMessage extends ConsumerWidget {
     final style = TextStyle(color: AppColors.textDim, fontSize: size, height: 1.4);
     final t = track;
     if (t == null) {
-      return Center(child: Text('Pon una canción para ver su letra.', style: style, textAlign: TextAlign.center));
+      return Center(child: Text(context.l10n.lyricsNoSong, style: style, textAlign: TextAlign.center));
     }
     final l = lyrics;
     if (l == null || l.isLoading) {
@@ -74,13 +76,13 @@ class LyricsMessage extends ConsumerWidget {
               child: const CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
             ),
             const SizedBox(width: 12),
-            Text('Buscando la letra…', style: style),
+            Text(context.l10n.lyricsSearching, style: style),
           ],
         ),
       );
     }
     final status = l.value?.status;
-    final text = _messages[status] ?? 'No se pudo buscar la letra.';
+    final text = _messages(context.l10n)[status] ?? context.l10n.lyricsFailed;
     final canRetry = status == null || status == LyricsStatus.offline || status == LyricsStatus.unavailable ||
         status == LyricsStatus.none;
     return Center(
@@ -97,14 +99,14 @@ class LyricsMessage extends ConsumerWidget {
               TextButton.icon(
                 onPressed: () => ref.read(lyricsStoreProvider).refresh(t),
                 icon: const Icon(LucideIcons.rotateCw, size: 18),
-                label: Text(status == LyricsStatus.none ? 'Buscar de nuevo' : 'Reintentar'),
+                label: Text(status == LyricsStatus.none ? context.l10n.lyricsSearchAgain : context.l10n.commonRetry),
               ),
             // No la encontró (o no es la versión correcta): buscar a mano corrigiendo título y artista.
             if (status == LyricsStatus.none || status == LyricsStatus.instrumental)
               FilledButton.icon(
                 onPressed: () => showManualLyricsSearch(context, ref, t),
                 icon: const Icon(LucideIcons.search, size: 18),
-                label: const Text('Buscar letra'),
+                label: Text(context.l10n.lyricsSearchManual),
               ),
             if (status == LyricsStatus.disabled)
               TextButton(
@@ -112,7 +114,7 @@ class LyricsMessage extends ConsumerWidget {
                   Navigator.of(context).popUntil((r) => r.isFirst);
                   context.go('/ajustes');
                 },
-                child: const Text('Ir a Ajustes'),
+                child: Text(context.l10n.lyricsGoSettings),
               ),
           ],
         ),
@@ -122,13 +124,13 @@ class LyricsMessage extends ConsumerWidget {
 }
 
 String offsetLabel(Duration o) {
-  if (o == Duration.zero) return 'Sincronía original';
-  final s = (o.inMilliseconds.abs() / 1000).toStringAsFixed(1).replaceAll('.', ',');
-  return o.isNegative ? 'Letra atrasada $s s' : 'Letra adelantada $s s';
+  if (o == Duration.zero) return l10n.lyricsSyncOriginal;
+  final s = (o.inMilliseconds.abs() / 1000).toStringAsFixed(1).replaceAll('.', l10n.lyricsDecimalSeparator);
+  return o.isNegative ? l10n.lyricsDelayed(s) : l10n.lyricsAdvanced(s);
 }
 
 /// Ajustar la sincronía de la letra de [track] (se guarda para esa canción).
-Future<void> showSyncSheet(BuildContext context, WidgetRef ref, Track track) => showModalBottomSheet<void>(
+Future<void> showSyncSheet(BuildContext context, WidgetRef ref, Track track) => showAppSheet<void>(
       context: context,
       builder: (_) => _SyncSheet(track: track),
     );
@@ -157,20 +159,24 @@ class _SyncSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Ajustar sincronía', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(context.l10n.lyricsAdjustSync, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            const Text(
-              'Si la letra sale antes o después de lo que se canta, muévela. Se guarda para esta canción.',
-              style: TextStyle(color: AppColors.textDim),
+            Text(
+              context.l10n.lyricsSyncHelp,
+              style: const TextStyle(color: AppColors.textDim),
             ),
             const SizedBox(height: 16),
             Center(
               child: Text(offsetLabel(offset), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(height: 12),
-            Row(children: [btn('Atrasar 0,5 s', -500), btn('Adelantar 0,5 s', 500)]),
+            Row(children: [btn(context.l10n.lyricsDelayButton, -500), btn(context.l10n.lyricsAdvanceButton, 500)]),
             const SizedBox(height: 4),
-            Row(children: [btn('−0,1 s', -100), btn('Original', 0), btn('+0,1 s', 100)]),
+            Row(children: [
+              btn(context.l10n.lyricsMinusTenth, -100),
+              btn(context.l10n.lyricsOriginal, 0),
+              btn(context.l10n.lyricsPlusTenth, 100),
+            ]),
           ],
         ),
       ),

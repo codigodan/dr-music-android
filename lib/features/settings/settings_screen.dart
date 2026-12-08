@@ -1,17 +1,21 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../data/backup/backup_service.dart';
 import '../../data/covers/cover_finder.dart';
+import '../../l10n/l10n.dart';
 import '../../system/files_channel.dart';
 import '../../core/app_settings.dart';
 import '../../core/backgrounds.dart';
 import '../../data/youtube/youtube_repository.dart';
 import '../../player/player_providers.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/playlist_picker.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -21,69 +25,65 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(appSettingsProvider);
     final bg = ref.watch(backgroundStatusProvider).value;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
+      appBar: AppBar(title: Text(context.l10n.setTitle)),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           const _Header('YouTube'),
           const _YtDlpTile(),
-          const _Header('Reproducción en segundo plano'),
+          _Header(context.l10n.setHeaderBackground),
           ListTile(
             leading: const Icon(LucideIcons.batteryCharging),
-            title: const Text('Que la música no se corte'),
+            title: Text(context.l10n.setNoCutsTitle),
             subtitle: Text(bg == null
-                ? 'Comprobando…'
+                ? context.l10n.setChecking
                 : bg.allOk
-                    ? 'Todo listo'
-                    : 'Falta ajustar la batería${bg.device.isXiaomi ? ' o el inicio automático' : ''}'),
+                    ? context.l10n.setAllReady
+                    : bg.device.isXiaomi
+                        ? context.l10n.setBatteryAutostartPending
+                        : context.l10n.setBatteryPending),
             trailing: Icon(
               bg?.allOk == true ? LucideIcons.circleCheck : LucideIcons.circleAlert,
               color: bg?.allOk == true ? AppColors.accent : AppColors.warn,
             ),
             onTap: () => context.push('/ajustes/bateria'),
           ),
-          const _Header('Reproducción'),
+          _Header(context.l10n.setHeaderPlayback),
           SwitchListTile(
             secondary: const Icon(LucideIcons.infinity),
-            title: const Text('Reproducción automática'),
-            subtitle: const Text(
-                'Cuando se acaba la cola, sigue con canciones parecidas a la última (como en YouTube). '
-                'No repite lo que escuchaste en los últimos 7 días.'),
+            title: Text(context.l10n.setAutoplayTitle),
+            subtitle: Text(context.l10n.setAutoplaySubtitle),
             value: settings.autoplay,
             onChanged: ref.read(appSettingsProvider.notifier).setAutoplay,
           ),
-          const _Header('Rendimiento'),
+          _Header(context.l10n.setHeaderPerformance),
           SwitchListTile(
             secondary: const Icon(LucideIcons.zap),
-            title: const Text('Precargar el primer resultado'),
-            subtitle: const Text(
-                'Al buscar, prepara en segundo plano el primer resultado para que empiece antes. '
-                'Usa un poco más de batería y datos.'),
+            title: Text(context.l10n.setPrefetchTitle),
+            subtitle: Text(context.l10n.setPrefetchSubtitle),
             value: settings.prefetchSearch,
             onChanged: ref.read(appSettingsProvider.notifier).setPrefetchSearch,
           ),
           const _StartTimings(),
-          const _Header('Letras'),
+          _Header(context.l10n.setHeaderLyrics),
           SwitchListTile(
             secondary: const Icon(LucideIcons.micVocal),
-            title: const Text('Buscar letras en internet'),
-            subtitle: const Text(
-                'Letras sincronizadas de LRCLIB (lrclib.net) para la pantalla de letra y el karaoke. '
-                'Las ya guardadas se ven aunque esté apagado y sin internet.'),
+            title: Text(context.l10n.setLyricsTitle),
+            subtitle: Text(context.l10n.setLyricsSubtitle),
             value: settings.lyricsEnabled,
             onChanged: ref.read(appSettingsProvider.notifier).setLyricsEnabled,
           ),
-          const _Header('Personalización'),
+          _Header(context.l10n.setHeaderPersonal),
           const _PersonalTiles(),
-          const _Header('Carátulas de tu música'),
+          _Header(context.l10n.setHeaderCovers),
           const _CoverTiles(),
-          const _Header('Copia de seguridad'),
+          _Header(context.l10n.setHeaderBackup),
           const _BackupTiles(),
-          const _Header('Información'),
+          _Header(context.l10n.setHeaderInfo),
           ListTile(
             leading: const Icon(LucideIcons.info),
-            title: const Text('Acerca de y aviso legal'),
-            subtitle: const Text('Versión, licencia y uso responsable'),
+            title: Text(context.l10n.setAboutTitle),
+            subtitle: Text(context.l10n.setAboutSubtitle),
             onTap: () => context.push('/ajustes/acerca'),
           ),
         ],
@@ -116,8 +116,8 @@ class _YtDlpTile extends ConsumerWidget {
       builder: (context, s, _) {
         final last = s.lastCheck;
         final when = last == null
-            ? 'nunca'
-            : '${last.day}/${last.month}/${last.year} ${last.hour}:${last.minute.toString().padLeft(2, '0')}';
+            ? context.l10n.setYtNever
+            : DateFormat.yMd(context.l10n.localeName).add_Hm().format(last);
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Card(
@@ -132,8 +132,7 @@ class _YtDlpTile extends ConsumerWidget {
                   Text(s.version ?? 'yt-dlp', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   const SizedBox(height: 4),
                   Text(
-                    'YouTube cambia seguido. Si algo deja de sonar, actualiza.\n'
-                    'Última comprobación: $when${s.lastResult == null ? '' : ' · ${s.lastResult}'}',
+                    '${context.l10n.setYtInfo(when)}${YoutubeRepository.ytResultText(s.lastResult) == null ? '' : ' · ${YoutubeRepository.ytResultText(s.lastResult)}'}',
                     style: const TextStyle(color: AppColors.textDim, fontSize: 13, height: 1.4),
                   ),
                   const SizedBox(height: 12),
@@ -144,18 +143,19 @@ class _YtDlpTile extends ConsumerWidget {
                           ? null
                           : () async {
                               final messenger = ScaffoldMessenger.of(context);
+                              final t = context.l10n;
                               try {
                                 final r = await repo.updateYtDlp();
                                 messenger.showSnackBar(SnackBar(content: Text(r)));
                               } catch (e) {
-                                messenger.showSnackBar(SnackBar(content: Text('No se pudo actualizar: $e')));
+                                messenger.showSnackBar(SnackBar(content: Text(t.setYtUpdateFailed('$e'))));
                               }
                             },
                       icon: s.updating
                           ? const SizedBox(
                               width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(LucideIcons.refreshCw, size: 18),
-                      label: Text(s.updating ? 'Actualizando…' : 'Actualizar YouTube (yt-dlp)'),
+                      label: Text(s.updating ? context.l10n.setYtUpdating : context.l10n.setYtUpdate),
                     ),
                   ),
                 ],
@@ -176,10 +176,10 @@ class _StartTimings extends ConsumerWidget {
     final timings = ref.watch(startTimingsProvider).value ?? const [];
     return ExpansionTile(
       leading: const Icon(LucideIcons.timer),
-      title: const Text('Tiempos de inicio'),
+      title: Text(context.l10n.setStartTimes),
       subtitle: Text(timings.isEmpty
-          ? 'Aún no hay datos'
-          : 'Última: ${(timings.first.elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s'),
+          ? context.l10n.setNoDataYet
+          : context.l10n.setLastTiming((timings.first.elapsed.inMilliseconds / 1000).toStringAsFixed(1))),
       children: [
         for (final t in timings)
           ListTile(
@@ -210,16 +210,17 @@ class _BackupTilesState extends ConsumerState<_BackupTiles> {
   Future<void> _export() async {
     setState(() => _busy = true);
     try {
+      final t = context.l10n;
       final backup = ref.read(backupProvider);
       final json = await backup.exportJson();
       final summary = BackupService.summary(BackupService.parse(json));
       final d = DateTime.now();
-      final name = 'dr-music-free-copia-${d.year}-${d.month.toString().padLeft(2, '0')}-'
-          '${d.day.toString().padLeft(2, '0')}.json';
+      final name = t.backupFileName('${d.year}-${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}');
       final saved = await FilesChannel.saveText(name, json);
-      if (saved != null) _snack('Copia guardada: $summary');
+      if (saved != null) _snack(t.backupSaved('$summary'));
     } catch (e) {
-      _snack('No se pudo guardar la copia: $e');
+      _snack(l10n.backupSaveFailed('$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -232,19 +233,20 @@ class _BackupTilesState extends ConsumerState<_BackupTiles> {
       if (text == null || !mounted) return;
       final data = BackupService.parse(text);
       final s = BackupService.summary(data);
-      final when = s.exportedAt == null
-          ? ''
-          : ' del ${s.exportedAt!.day}/${s.exportedAt!.month}/${s.exportedAt!.year}';
+      final t = context.l10n;
+      final body = s.exportedAt == null
+          ? t.backupImportBody('$s')
+          : t.backupImportBodyDated(DateFormat.yMd(t.localeName).format(s.exportedAt!), '$s');
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('¿Importar esta copia?'),
-          content: Text('Copia$when con $s.\n\n'
-              'Reemplaza tus me gusta, listas, historial, emisoras favoritas y ajustes actuales. '
-              'Tus canciones descargadas en este celular se conservan.'),
+          // Se desplaza si no cabe (letra grande, celular acostado).
+          scrollable: true,
+          title: Text(t.backupImportTitle),
+          content: Text(body),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Importar')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.commonCancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t.backupImport)),
           ],
         ),
       );
@@ -254,11 +256,11 @@ class _BackupTilesState extends ConsumerState<_BackupTiles> {
       ref.invalidate(radioCountryProvider);
       ref.invalidate(forYouProvider);
       unawaited(ref.read(downloadManagerProvider).verifyFiles());
-      _snack('Copia importada: $s');
+      _snack(t.backupImported('$s'));
     } on BackupException catch (e) {
       _snack(e.message);
     } catch (e) {
-      _snack('No se pudo importar: $e');
+      _snack(l10n.backupImportFailed('$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -269,16 +271,15 @@ class _BackupTilesState extends ConsumerState<_BackupTiles> {
         children: [
           ListTile(
             leading: const Icon(LucideIcons.hardDriveUpload),
-            title: const Text('Exportar copia de seguridad'),
-            subtitle: const Text('Guarda en un archivo tus me gusta, listas, historial, emisoras favoritas, '
-                'letras corregidas y ajustes. No incluye los archivos de música.'),
+            title: Text(context.l10n.backupExportTitle),
+            subtitle: Text(context.l10n.backupExportSubtitle),
             trailing: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
             onTap: _busy ? null : _export,
           ),
           ListTile(
             leading: const Icon(LucideIcons.hardDriveDownload),
-            title: const Text('Importar copia de seguridad'),
-            subtitle: const Text('Recupera todo desde un archivo exportado (en este u otro celular).'),
+            title: Text(context.l10n.backupImportTileTitle),
+            subtitle: Text(context.l10n.backupImportSubtitle),
             onTap: _busy ? null : _import,
           ),
         ],
@@ -290,24 +291,14 @@ class _PersonalTiles extends ConsumerWidget {
   const _PersonalTiles();
 
   Future<void> _editName(BuildContext context, WidgetRef ref) async {
-    final c = TextEditingController(text: ref.read(appSettingsProvider).userName);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tu nombre'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          maxLength: 24,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'Cómo quieres que te saludemos', counterText: ''),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Guardar')),
-        ],
-      ),
+    final name = await promptName(
+      context,
+      title: context.l10n.setNameTitle,
+      initial: ref.read(appSettingsProvider).userName,
+      hint: context.l10n.setNameHint,
+      maxLength: 24,
+      allowEmpty: true, // vacío = sin nombre en el saludo
+      capitalization: TextCapitalization.words,
     );
     if (name != null) ref.read(appSettingsProvider.notifier).setUserName(name);
   }
@@ -320,24 +311,73 @@ class _PersonalTiles extends ConsumerWidget {
       children: [
         ListTile(
           leading: const Icon(LucideIcons.userRound),
-          title: const Text('Tu nombre'),
-          subtitle: Text(s.userName.isEmpty ? 'Sin nombre: el saludo es solo "Buenas tardes"' : s.userName),
+          title: Text(context.l10n.setNameTitle),
+          subtitle: Text(s.userName.isEmpty ? context.l10n.setNameEmpty : s.userName),
           onTap: () => _editName(context, ref),
         ),
         ListTile(
           leading: const Icon(LucideIcons.palette),
-          title: const Text('Fondo de Reproduciendo'),
+          title: Text(context.l10n.setBackgroundTitle),
           subtitle: Text(bg.label),
           onTap: () => showBackgroundPicker(context),
+        ),
+        ListTile(
+          leading: const Icon(LucideIcons.languages),
+          title: Text(context.l10n.languageTitle),
+          subtitle: Text(languageName(context, s.language)),
+          trailing: const Icon(LucideIcons.chevronRight),
+          onTap: () => showLanguagePicker(context, ref),
         ),
       ],
     );
   }
 }
 
+/// Nombre del idioma en su propio idioma (así lo encuentra quien no entiende el actual).
+String languageName(BuildContext context, String code) => switch (code) {
+      'es' => 'Español',
+      'en' => 'English',
+      'pt' => 'Português',
+      _ => context.l10n.languageSystem,
+    };
+
+Future<void> showLanguagePicker(BuildContext context, WidgetRef ref) => showAppSheet<void>(
+      context: context,
+      builder: (ctx) => Consumer(
+        builder: (ctx, ref, _) {
+          final current = ref.watch(appSettingsProvider.select((s) => s.language));
+          return SafeArea(
+            child: RadioGroup<String>(
+              groupValue: current,
+              onChanged: (v) {
+                if (v == null) return;
+                ref.read(appSettingsProvider.notifier).setLanguage(v);
+                Navigator.pop(ctx);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(ctx.l10n.languageTitle,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  for (final code in ['system', 'es', 'en', 'pt'])
+                    RadioListTile<String>(value: code, title: Text(languageName(ctx, code))),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
 /// Elegir el fondo de "Reproduciendo".
 Future<void> showBackgroundPicker(BuildContext context) =>
-    showModalBottomSheet<void>(context: context, builder: (_) => const _BackgroundSheet());
+    showAppSheet<void>(context: context, builder: (_) => const _BackgroundSheet());
 
 class _BackgroundSheet extends ConsumerWidget {
   const _BackgroundSheet();
@@ -352,9 +392,16 @@ class _BackgroundSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 8, 4, 14),
-              child: Text('Fondo de Reproduciendo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.l10n.setBackgroundTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(context.l10n.bgPickerHint, style: const TextStyle(color: AppColors.textDim)),
+                ],
+              ),
             ),
             Wrap(
               spacing: 12,
@@ -408,7 +455,7 @@ class _BackgroundChoice extends StatelessWidget {
             const SizedBox(height: 6),
             Text(background.label,
                 textAlign: TextAlign.center,
-                maxLines: 2,
+                maxLines: 3,
                 style: TextStyle(fontSize: 12.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
           ],
         ),
@@ -448,16 +495,13 @@ class _CoverTilesState extends ConsumerState<_CoverTiles> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('¿Guardar carátulas en los archivos?'),
-        content: const Text(
-          'Las carátulas encontradas en internet se guardarán dentro de cada archivo de música '
-          '(con FFmpeg), para que también se vean en otros reproductores y en el PC.\n\n'
-          'Esto modifica tus archivos. Android te pedirá permiso antes de cambiarlos; '
-          'el audio no se toca.',
-        ),
+        // Se desplaza si no cabe (letra grande, celular acostado).
+        scrollable: true,
+        title: Text(ctx.l10n.setCoversEmbedDialogTitle),
+        content: Text(ctx.l10n.setCoversEmbedDialogBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Activar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.l10n.setCoversEnable)),
         ],
       ),
     );
@@ -469,7 +513,7 @@ class _CoverTilesState extends ConsumerState<_CoverTiles> {
   Future<void> _embedNow() async {
     final items = await coverFinder.pendingEmbeds();
     if (items.isEmpty) {
-      _snack('No hay carátulas pendientes: se guardarán cuando se encuentren nuevas.');
+      _snack(l10n.setCoversNonePending);
       return;
     }
     setState(() => _busy = true);
@@ -478,15 +522,15 @@ class _CoverTilesState extends ConsumerState<_CoverTiles> {
         for (final i in items) {'uri': i['uri']!, 'cover': i['cover']!},
       ]);
       if (r['cancelled'] == true) {
-        _snack('No se modificó ningún archivo.');
+        _snack(l10n.setCoversNoneChanged);
         return;
       }
       final failed = {for (final f in (r['failed'] as List? ?? const [])) (f as Map)['uri'] as String};
       await coverFinder.markEmbedded([for (final i in items) if (!failed.contains(i['uri'])) i['id']!]);
-      _snack('Carátulas guardadas en ${r['ok']} archivos'
-          '${failed.isEmpty ? '' : '; ${failed.length} no se pudieron (formato no compatible o archivo protegido)'}.');
+      final ok = (r['ok'] as num?)?.toInt() ?? 0;
+      _snack(failed.isEmpty ? l10n.setCoversSaved(ok) : l10n.setCoversSavedSomeFailed(ok, failed.length));
     } catch (e) {
-      _snack('No se pudieron guardar: $e');
+      _snack(l10n.setCoversSaveFailed('$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
       await _count();
@@ -504,26 +548,31 @@ class _CoverTilesState extends ConsumerState<_CoverTiles> {
       children: [
         SwitchListTile(
           secondary: const Icon(LucideIcons.imageDown),
-          title: const Text('Buscar carátulas en internet'),
-          subtitle: const Text('Para la música del celular que no trae carátula: se buscan por título y artista '
-              '(Deezer, iTunes o YouTube) y se guardan para verlas sin internet.'),
+          title: Text(context.l10n.setOnlineCoversTitle),
+          subtitle: Text(context.l10n.setOnlineCoversSubtitle),
           value: s.onlineCovers,
           onChanged: ref.read(appSettingsProvider.notifier).setOnlineCovers,
         ),
         SwitchListTile(
           secondary: const Icon(LucideIcons.fileImage),
-          title: const Text('Guardar carátulas en los archivos'),
-          subtitle: const Text('Las mete dentro de cada canción para verlas también en otros reproductores. '
-              'Pide confirmación antes de modificar los archivos.'),
+          title: Text(context.l10n.setEmbedCoversTitle),
+          subtitle: Text(context.l10n.setEmbedCoversSubtitle),
           value: s.embedCovers,
           onChanged: _busy ? null : _toggleEmbed,
+        ),
+        SwitchListTile(
+          secondary: const Icon(LucideIcons.tags),
+          title: Text(context.l10n.setAutoGenresTitle),
+          subtitle: Text(context.l10n.setAutoGenresSubtitle),
+          value: s.autoGenres,
+          onChanged: ref.read(appSettingsProvider.notifier).setAutoGenres,
         ),
         if (s.embedCovers && (_pending ?? 0) > 0)
           ListTile(
             leading: _busy
                 ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(LucideIcons.save),
-            title: Text(_busy ? 'Guardando carátulas…' : 'Guardar ahora ($_pending pendientes)'),
+            title: Text(_busy ? context.l10n.setCoversSaving : context.l10n.setCoversSaveNow(_pending ?? 0)),
             onTap: _busy ? null : _embedNow,
           ),
       ],

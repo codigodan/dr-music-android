@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../l10n/l10n.dart';
 import 'radio_station.dart';
 
 /// Cliente de la API abierta de Radio Browser (https://api.radio-browser.info).
@@ -40,7 +41,7 @@ class RadioBrowser {
         lastError = e;
       }
     }
-    throw Exception('Sin conexión con Radio Browser ($lastError)');
+    throw Exception(l10n.radioNoConnection('$lastError'));
   }
 
   Future<List<RadioStation>> _stations(Map<String, String> query) async {
@@ -141,7 +142,7 @@ class RadioBrowser {
         if ((j['iso_3166_1'] as String?)?.length == 2 && ((j['stationcount'] as num?) ?? 0) > 0)
           RadioCountry(
             (j['iso_3166_1'] as String).toUpperCase(),
-            countryName(j['iso_3166_1'] as String, j['name'] as String),
+            j['name'] as String,
             (j['stationcount'] as num).toInt(),
           ),
     ];

@@ -64,6 +64,9 @@ class LocalMusicBridge(private val context: Context, messenger: BinaryMessenger)
         )
         @Suppress("DEPRECATION")
         cols += if (hasPath) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+        // Género de las etiquetas del archivo (Android lo da en la lista desde la versión 11).
+        val hasGenre = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        if (hasGenre) cols += MediaStore.Audio.Media.GENRE
         val out = mutableListOf<Map<String, Any?>>()
         context.contentResolver.query(
             uri, cols.toTypedArray(),
@@ -86,6 +89,7 @@ class LocalMusicBridge(private val context: Context, messenger: BinaryMessenger)
                     // Carpeta del archivo: RELATIVE_PATH es "Music/Album/"; DATA es la ruta completa.
                     "folder" to (if (hasPath) path.trimEnd('/') else path.substringBeforeLast('/'))
                         .substringAfterLast('/'),
+                    "genre" to (if (hasGenre) c.getString(8) else null),
                 )
             }
         }

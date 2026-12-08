@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 
 import '../../core/title_parser.dart';
+import '../../l10n/l10n.dart';
 
 /// Una canción, de tres orígenes según su id:
 /// - YouTube (id de 11 caracteres); las descargadas tienen además [localUri].
@@ -51,6 +52,10 @@ class Track {
   bool get isOffline => localUri != null;
   bool get isLong => label != null;
 
+  /// Mezcla o sesión de 20 minutos o más (p. ej. Music/DR Music PC/Mezclas): no entra en
+  /// los mixes automáticos ni en las recomendaciones.
+  bool get isLongMix => isLong || (duration != null && duration! >= const Duration(minutes: 20));
+
   /// Miniatura 16:9 sin franjas negras (siempre existe).
   String get thumbnail => 'https://i.ytimg.com/vi/$id/mqdefault.jpg';
 
@@ -80,6 +85,7 @@ class Track {
     Duration? duration,
     String? localUri,
     bool clearLocalUri = false,
+    bool clearGenre = false,
     bool? liked,
     String? artUri,
   }) =>
@@ -89,7 +95,7 @@ class Track {
         artist: artist ?? this.artist,
         duration: duration ?? this.duration,
         album: album ?? this.album,
-        genre: genre ?? this.genre,
+        genre: clearGenre ? null : (genre ?? this.genre),
         label: label,
         localUri: clearLocalUri ? null : (localUri ?? this.localUri),
         liked: liked ?? this.liked,
@@ -116,7 +122,8 @@ class Track {
   factory Track.fromMediaItem(MediaItem m) => Track(
         id: m.id,
         title: m.title,
-        artist: m.artist ?? '',
+        // La notificación muestra el artista traducido: se vuelve al valor interno.
+        artist: m.artist == l10n.commonUnknownArtist ? unknownArtist : m.artist ?? '',
         album: m.album,
         genre: m.genre,
         duration: m.duration,

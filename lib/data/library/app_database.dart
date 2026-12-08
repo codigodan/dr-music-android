@@ -1,22 +1,26 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-/// Géneros iniciales (los mismos del escritorio).
-const defaultGenres = ['Salsa', 'Reguetón', 'Vallenato', 'Electrónica', 'Popular', 'Pop', 'Rap'];
+import '../genres/genre_rules.dart';
+
+/// Géneros iniciales: los agrupados en español (ver genre_rules.dart).
+const defaultGenres = appGenres;
 
 /// Base de datos SQLite de la biblioteca (esquema basado en backend/db.py del escritorio).
 Future<Database> openAppDatabase() async {
   final dir = await getDatabasesPath();
   return openDatabase(
     p.join(dir, 'dr_music.db'),
-    version: 5,
+    version: 6,
     // v2 (F3): emisoras de radio favoritas y recientes. v3 (F4): letras.
-    // v4: correcciones de búsqueda de letra ("Buscar letra" a mano).
+    // v4: correcciones de búsqueda de letra ("Buscar letra" a mano). v5: carátulas de internet.
+    // v6: géneros automáticos y la lista de géneros agrupados.
     onUpgrade: (db, oldVersion, _) async {
       if (oldVersion < 2) await _createRadio(db);
       if (oldVersion < 3) await _createLyrics(db);
       if (oldVersion < 4) await _createLyricsQueries(db);
       if (oldVersion < 5) await _createCovers(db);
+      if (oldVersion < 6) await _upgradeGenres(db);
     },
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
     onCreate: (db, _) async {
@@ -84,6 +88,7 @@ Future<Database> openAppDatabase() async {
       await _createLyrics(db);
       await _createLyricsQueries(db);
       await _createCovers(db);
+      await _createAutoGenres(db);
     },
   );
 }
@@ -131,3 +136,30 @@ Future<void> _createLyrics(Database db) => db.execute('''
     fetched_at INTEGER NOT NULL,
     offset_ms INTEGER NOT NULL DEFAULT 0   -- ajuste de sincronía del usuario
   )''');
+
+/// Géneros que la app pone sola (los que el usuario elige van en songs.genre).
+Future<void> _createAutoGenres(Database db) => db.execute('''
+  CREATE TABLE auto_genres (
+    id TEXT PRIMARY KEY,                   -- id de la canción (local:123 o de YouTube)
+    genre TEXT,                            -- null: se buscó y no se encontró
+    source TEXT,                           -- etiqueta / titulo / deezer / itunes / artista
+    checked_at INTEGER NOT NULL
+  )''');
+
+/// v6: los géneros viejos del escritorio pasan a los nombres agrupados y se añaden los nuevos.
+Future<void> _upgradeGenres(Database db) async {
+  await _createAutoGenres(db);
+  for (final (old, now) in const [('Popular', 'Popular/Rancheras'), ('Rap', 'Hip hop/Rap')]) {
+    await db.update('songs', {'genre': now}, where: 'genre = ?', whereArgs: [old]);
+    await db.delete('genres', where: 'name = ?', whereArgs: [old]);
+  }
+  final custom = [
+    for (final r in await db.query('genres', orderBy: 'position'))
+      if (!appGenres.contains(r['name'])) r['name'] as String,
+  ];
+  await db.delete('genres');
+  final names = [...appGenres, ...custom];
+  for (var i = 0; i < names.length; i++) {
+    await db.insert('genres', {'name': names[i], 'position': i}, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+}

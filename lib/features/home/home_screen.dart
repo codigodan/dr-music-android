@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../data/library/library_repository.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
+import '../../l10n/l10n.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/artwork.dart';
 import '../library/collection_widgets.dart';
@@ -49,7 +50,7 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        [greeting(), if (name.isNotEmpty) name].join(', '),
+                        name.isEmpty ? greeting() : context.l10n.homeGreetingName(greeting(), name),
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.3),
                       ),
                     ),
@@ -62,11 +63,11 @@ class HomeScreen extends ConsumerWidget {
             SliverToBoxAdapter(child: _BatteryCard(onTap: () => context.push('/ajustes/bateria'))),
           if (played.isNotEmpty) const SliverToBoxAdapter(child: _ForYouSection()),
           if (played.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: _SectionTitle('Escuchadas hace poco')),
+            SliverToBoxAdapter(child: _SectionTitle(context.l10n.homeRecentlyPlayed)),
             SliverToBoxAdapter(child: _RecentRow(tracks: played)),
           ],
           if (mixes.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: _SectionTitle('Tus mixes')),
+            SliverToBoxAdapter(child: _SectionTitle(context.l10n.homeYourMixes)),
             SliverToBoxAdapter(child: _MixRow(mixes: mixes)),
           ] else
             SliverToBoxAdapter(
@@ -74,7 +75,7 @@ class HomeScreen extends ConsumerWidget {
                 missing: LibraryRepository.mixMinSongs - ref.read(libraryProvider).songCount,
               ),
             ),
-          const SliverToBoxAdapter(child: _SectionTitle('Explorar')),
+          SliverToBoxAdapter(child: _SectionTitle(context.l10n.homeExplore)),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverGrid.count(
@@ -84,12 +85,12 @@ class HomeScreen extends ConsumerWidget {
               childAspectRatio: 2.3,
               children: [
                 for (final (name, colors) in _genres)
-                  _GenreTile(name: name, colors: colors, onTap: () => _search(context, name)),
+                  _GenreTile(name: _genreLabel(context.l10n, name), colors: colors, onTap: () => _search(context, name)),
               ],
             ),
           ),
           if (recent.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: _SectionTitle('Búsquedas recientes')),
+            SliverToBoxAdapter(child: _SectionTitle(context.l10n.homeRecentSearches)),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -116,6 +117,15 @@ class HomeScreen extends ConsumerWidget {
 
   void _search(BuildContext context, String q) => context.go('/buscar?q=${Uri.encodeQueryComponent(q)}');
 }
+
+/// Nombre del género en pantalla (la búsqueda usa el nombre en español).
+String _genreLabel(AppLocalizations t, String genre) => switch (genre) {
+      'Reguetón' => t.radioGenreReggaeton,
+      'Electrónica' => t.radioGenreElectronic,
+      'Popular' => t.radioGenrePopular,
+      'Rock en español' => t.homeGenreSpanishRock,
+      _ => genre,
+    };
 
 class _Logo extends StatelessWidget {
   const _Logo();
@@ -183,25 +193,25 @@ class _BatteryCard extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           onTap: onTap,
-          child: const Padding(
-            padding: EdgeInsets.all(14),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                Icon(LucideIcons.batteryCharging, color: AppColors.accent),
-                SizedBox(width: 12),
+                const Icon(LucideIcons.batteryCharging, color: AppColors.accent),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Evita que la música se corte',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      SizedBox(height: 2),
-                      Text('Tu Xiaomi cierra apps en segundo plano. Ajústalo en 1 minuto.',
-                          style: TextStyle(color: AppColors.textDim, fontSize: 13)),
+                      Text(context.l10n.homeBatteryTitle,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      const SizedBox(height: 2),
+                      Text(context.l10n.homeBatteryBody,
+                          style: const TextStyle(color: AppColors.textDim, fontSize: 13)),
                     ],
                   ),
                 ),
-                Icon(LucideIcons.chevronRight, color: AppColors.textDim),
+                const Icon(LucideIcons.chevronRight, color: AppColors.textDim),
               ],
             ),
           ),
@@ -225,11 +235,12 @@ class _ForYouSectionState extends ConsumerState<_ForYouSection> {
   Future<void> _refresh() async {
     setState(() => _refreshing = true);
     final messenger = ScaffoldMessenger.of(context);
+    final t = context.l10n;
     try {
       await ref.read(recommenderProvider).forYou(force: true);
       ref.invalidate(forYouProvider);
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('No se pudieron buscar recomendaciones. Revisa tu conexión.')));
+      messenger.showSnackBar(SnackBar(content: Text(t.homeForYouError)));
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -253,9 +264,12 @@ class _ForYouSectionState extends ConsumerState<_ForYouSection> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Para ti', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                    Text(context.l10n.homeForYou, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
                     if (data != null)
-                      Text(based.isEmpty ? 'Según lo que más escuchas' : 'Porque escuchas ${_joinEs(based)}',
+                      Text(
+                          based.isEmpty
+                              ? context.l10n.homeForYouTopPlayed
+                              : context.l10n.homeForYouBecause(_joinList(context.l10n, based)),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: AppColors.textDim, fontSize: 13)),
@@ -264,12 +278,12 @@ class _ForYouSectionState extends ConsumerState<_ForYouSection> {
               ),
               if (data != null && data.tracks.isNotEmpty)
                 IconButton(
-                  tooltip: 'Reproducir todo',
+                  tooltip: context.l10n.homePlayAll,
                   icon: const Icon(LucideIcons.play, color: AppColors.accent),
                   onPressed: () => playCollection(ref, data.tracks),
                 ),
               IconButton(
-                tooltip: 'Otras recomendaciones',
+                tooltip: context.l10n.homeOtherRecommendations,
                 onPressed: _refreshing ? null : _refresh,
                 icon: _refreshing
                     ? const SizedBox.square(
@@ -280,15 +294,16 @@ class _ForYouSectionState extends ConsumerState<_ForYouSection> {
           ),
         ),
         if (data == null || data.tracks.isEmpty)
-          const SizedBox(
+          SizedBox(
             height: 120,
             child: Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent)),
-                  SizedBox(width: 12),
-                  Text('Buscando canciones para ti…', style: TextStyle(color: AppColors.textDim)),
+                  const SizedBox.square(
+                      dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent)),
+                  const SizedBox(width: 12),
+                  Text(context.l10n.homeForYouLoading, style: const TextStyle(color: AppColors.textDim)),
                 ],
               ),
             ),
@@ -301,8 +316,8 @@ class _ForYouSectionState extends ConsumerState<_ForYouSection> {
 }
 
 /// "A, B y C"
-String _joinEs(List<String> l) =>
-    l.length <= 1 ? l.join() : '${l.sublist(0, l.length - 1).join(', ')} y ${l.last}';
+String _joinList(AppLocalizations t, List<String> l) =>
+    l.length <= 1 ? l.join() : t.homeListAnd(l.sublist(0, l.length - 1).join(', '), l.last);
 
 class _RecentRow extends ConsumerWidget {
   const _RecentRow({required this.tracks});
@@ -332,7 +347,7 @@ class _RecentRow extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  Text(artistLabel(t.artist), maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
                 ],
               ),
@@ -390,9 +405,7 @@ class _MixesHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = missing < 1 ? 1 : missing;
-    final text = n == 1
-        ? 'Escucha 1 canción más (al menos 30 s), descárgala o dale Me gusta para tu primer mix.'
-        : 'Escucha $n canciones más (al menos 30 s cada una), descárgalas o dales Me gusta para tu primer mix.';
+    final text = context.l10n.homeMixesHint(n);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Row(

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/models/track.dart';
 import '../../data/youtube/browse_models.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
 import '../../widgets/radio_actions.dart';
@@ -51,7 +52,7 @@ class _YtArtistScreenState extends ConsumerState<YtArtistScreen> {
       appBar: AppBar(
         actions: [
           IconButton(
-            tooltip: 'Más opciones',
+            tooltip: context.l10n.searchMoreOptions,
             icon: const Icon(LucideIcons.ellipsisVertical),
             onPressed: () => showArtistMenu(context, ref, a.name),
           ),
@@ -85,7 +86,7 @@ class _YtArtistScreenState extends ConsumerState<YtArtistScreen> {
                         child: FilledButton.icon(
                           onPressed: () => startArtistRadio(context, ref, a.name),
                           icon: const Icon(LucideIcons.radio, size: 18),
-                          label: const Text('Iniciar radio'),
+                          label: Text(context.l10n.ytStartRadio),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -95,7 +96,7 @@ class _YtArtistScreenState extends ConsumerState<YtArtistScreen> {
                           builder: (_, snap) => OutlinedButton.icon(
                             onPressed: (snap.data?.isEmpty ?? true) ? null : () => playCollection(ref, snap.data!),
                             icon: const Icon(LucideIcons.play, size: 18),
-                            label: const Text('Reproducir'),
+                            label: Text(context.l10n.commonPlay),
                           ),
                         ),
                       ),
@@ -105,7 +106,7 @@ class _YtArtistScreenState extends ConsumerState<YtArtistScreen> {
               ),
             ),
           ),
-          const _Title('Canciones'),
+          _Title(context.l10n.ytSongs),
           FutureBuilder<List<Track>>(
             future: _songs,
             builder: (_, snap) {
@@ -127,7 +128,7 @@ class _YtArtistScreenState extends ConsumerState<YtArtistScreen> {
               }
               return SliverMainAxisGroup(
                 slivers: [
-                  const _Title('Álbumes y sencillos'),
+                  _Title(context.l10n.ytAlbumsAndSingles),
                   if (albums == null)
                     const _Loading()
                   else
@@ -170,7 +171,7 @@ class _YtPlaylistScreenState extends ConsumerState<YtPlaylistScreen> {
                 child: CollectionHeader(
                   title: p.title,
                   tracks: tracks,
-                  kind: p.isAlbum ? 'Álbum' : 'Lista de YouTube',
+                  kind: p.isAlbum ? context.l10n.searchAlbum : context.l10n.ytPlaylistKind,
                   icon: p.isAlbum ? LucideIcons.discAlbum : LucideIcons.listMusic,
                   extraInfo: p.owner,
                 ),
@@ -183,11 +184,11 @@ class _YtPlaylistScreenState extends ConsumerState<YtPlaylistScreen> {
               else if (!snap.hasData)
                 const _Loading()
               else if (tracks.isEmpty)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: EmptyMessage(
                     icon: LucideIcons.listX,
-                    title: 'Lista vacía',
-                    text: 'Esta lista no tiene canciones disponibles.',
+                    title: context.l10n.ytEmptyPlaylist,
+                    text: context.l10n.ytEmptyPlaylistText,
                   ),
                 )
               else
@@ -242,7 +243,7 @@ class _Error extends StatelessWidget {
             children: [
               Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textDim)),
               const SizedBox(height: 12),
-              FilledButton(onPressed: onRetry, child: const Text('Reintentar')),
+              FilledButton(onPressed: onRetry, child: Text(context.l10n.commonRetry)),
             ],
           ),
         ),

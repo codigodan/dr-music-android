@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/radio/radio_station.dart';
 import '../../data/radio/world.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import 'radio_screen.dart';
 
@@ -18,19 +19,20 @@ String _plain(String s) => s
     .replaceAll(RegExp('[úùü]'), 'u')
     .replaceAll('ñ', 'n');
 
-String _count(int n) => n == 1 ? '1 emisora' : '${_thousands(n)} emisoras';
+String _count(int n) => l10n.worldStations(n, _thousands(n));
 String _thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '.');
 
 /// "Sorpréndeme": una emisora al azar de cualquier país. Si no suena se pasa
 /// sola a otra (ver DrAudioHandler.playRadio con skipBroken).
 Future<void> surpriseMe(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
+  final t = context.l10n;
   try {
     final list = await ref.read(radioBrowserProvider).random();
     if (list.isEmpty) throw Exception('sin emisoras');
     await ref.read(audioHandlerProvider).playRadio(list, 0, skipBroken: true);
   } catch (_) {
-    messenger.showSnackBar(const SnackBar(content: Text('No se pudo buscar emisoras. Revisa tu conexión.')));
+    messenger.showSnackBar(SnackBar(content: Text(t.worldSurpriseError)));
   }
 }
 
@@ -59,12 +61,12 @@ class _SurpriseButtonState extends ConsumerState<SurpriseButton> {
         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
         : const Icon(LucideIcons.shuffle, size: 18);
     if (widget.compact) {
-      return IconButton(tooltip: 'Sorpréndeme', onPressed: _go, icon: icon);
+      return IconButton(tooltip: context.l10n.worldSurprise, onPressed: _go, icon: icon);
     }
     return _BigButton(
       icon: icon,
-      title: 'Sorpréndeme',
-      subtitle: 'Emisora al azar',
+      title: context.l10n.worldSurprise,
+      subtitle: context.l10n.worldRandomStation,
       onTap: _go,
     );
   }
@@ -77,8 +79,8 @@ class ExploreButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _BigButton(
         icon: const Icon(LucideIcons.globe, size: 18),
-        title: 'Explorar el mundo',
-        subtitle: 'Radios por país',
+        title: context.l10n.worldTitle,
+        subtitle: context.l10n.worldByCountry,
         onTap: () => context.push('/radio/mundo'),
       );
 }
@@ -149,7 +151,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     final countries = ref.watch(radioCountriesProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Explorar el mundo'),
+        title: Text(context.l10n.worldTitle),
         actions: const [SurpriseButton(compact: true), SizedBox(width: 4)],
       ),
       body: countries.when(
@@ -160,8 +162,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
             children: [
               const Icon(LucideIcons.wifiOff, color: AppColors.textFaint, size: 32),
               const SizedBox(height: 8),
-              const Text('No se pudo cargar la lista de países.', style: TextStyle(color: AppColors.textDim)),
-              TextButton(onPressed: () => ref.invalidate(radioCountriesProvider), child: const Text('Reintentar')),
+              Text(context.l10n.worldCountriesError, style: const TextStyle(color: AppColors.textDim)),
+              TextButton(onPressed: () => ref.invalidate(radioCountriesProvider), child: Text(context.l10n.commonRetry)),
             ],
           ),
         ),
@@ -177,14 +179,15 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     }
     final order = [...continents, 'Otros'].where(groups.containsKey).toList();
     final total = all.fold<int>(0, (a, c) => a + c.stations);
+    final t = context.l10n;
 
     final children = <Widget>[];
     if (_filter.isNotEmpty) {
       final found = all.where((c) => _plain(c.name).contains(_filter) || c.code.toLowerCase() == _filter).toList();
       if (found.isEmpty) {
-        children.add(const Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Ningún país coincide.', style: TextStyle(color: AppColors.textDim)),
+        children.add(Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(t.worldNoMatch, style: const TextStyle(color: AppColors.textDim)),
         ));
       }
       children.addAll(found.map((c) => _CountryTile(country: c, showContinent: true)));
@@ -199,8 +202,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Expanded(child: Text(name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
-              Text('${list.length} países · ${_count(stations)}',
+              Expanded(child: Text(continentLabel(name), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
+              Text('${t.worldCountries(list.length)} · ${_count(stations)}',
                   style: const TextStyle(color: AppColors.textFaint, fontSize: 12)),
             ],
           ),
@@ -217,7 +220,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
             child: TextField(
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Buscar país (${all.length} países, ${_count(total)})',
+                hintText: t.worldSearchHint(t.worldCountries(all.length), _count(total)),
                 prefixIcon: const Icon(LucideIcons.search, size: 20),
               ),
               onChanged: (v) => setState(() => _filter = _plain(v.trim())),
@@ -236,7 +239,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: ChoiceChip(
-                        label: Text(name ?? 'Todos'),
+                        label: Text(name == null ? t.worldAll : continentLabel(name)),
                         selected: _continent == name,
                         onSelected: (_) => setState(() => _continent = name),
                       ),
@@ -265,7 +268,8 @@ class _CountryTile extends ConsumerWidget {
       leading: Text(flagOf(c.code), style: const TextStyle(fontSize: 28)),
       title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        [_count(c.stations), if (showContinent) c.continent, if (mine) 'Tu país'].join(' · '),
+        [_count(c.stations), if (showContinent) continentLabel(c.continent), if (mine) context.l10n.worldYourCountry]
+            .join(' · '),
         style: const TextStyle(color: AppColors.textDim, fontSize: 13),
       ),
       trailing: const Icon(LucideIcons.chevronRight, size: 18, color: AppColors.textFaint),
@@ -290,12 +294,12 @@ class CountryStationsScreen extends ConsumerWidget {
         actions: [
           if (!mine)
             IconButton(
-              tooltip: 'Usar como mi país',
+              tooltip: context.l10n.worldUseAsMyCountry,
               icon: const Icon(LucideIcons.mapPin),
               onPressed: () {
                 ref.read(radioCountryProvider.notifier).set(code);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('$name es ahora tu país en Radio.'), duration: const Duration(seconds: 2)),
+                  SnackBar(content: Text(context.l10n.worldNowYourCountry(name)), duration: const Duration(seconds: 2)),
                 );
               },
             ),
@@ -306,18 +310,18 @@ class CountryStationsScreen extends ConsumerWidget {
         error: (_, _) => Center(
           child: TextButton(
             onPressed: () => ref.invalidate(radioTopProvider(code)),
-            child: const Text('No se pudo cargar. Reintentar'),
+            child: Text(context.l10n.radioLoadErrorRetry),
           ),
         ),
         data: (list) => list.isEmpty
-            ? const Center(child: Text('No hay emisoras de este país.', style: TextStyle(color: AppColors.textDim)))
+            ? Center(child: Text(context.l10n.worldNoStations, style: const TextStyle(color: AppColors.textDim)))
             : ListView.builder(
                 padding: const EdgeInsets.only(top: 4, bottom: 24),
                 itemCount: list.length + 1,
                 itemBuilder: (_, i) => i == 0
                     ? Padding(
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                        child: Text('Las más escuchadas de $name (${list.length})',
+                        child: Text(context.l10n.worldMostPlayed(name, list.length),
                             style: const TextStyle(color: AppColors.textDim)),
                       )
                     : StationTile(stations: list, index: i - 1, showCountry: false),

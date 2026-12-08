@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
+import '../l10n/l10n.dart';
 
 /// "Preparando audio… 8 s": muestra que la app está trabajando, no colgada.
 class PreparingLabel extends StatefulWidget {
@@ -35,7 +36,7 @@ class _PreparingLabelState extends State<PreparingLabel> {
   Widget build(BuildContext context) {
     final s = DateTime.now().difference(widget.since).inSeconds;
     return Text(
-      'Preparando audio… $s s',
+      context.l10n.trackPreparingAudio(s),
       maxLines: 1,
       textAlign: widget.center ? TextAlign.center : TextAlign.start,
       style: TextStyle(color: AppColors.accent, fontSize: widget.fontSize, fontWeight: FontWeight.w500),

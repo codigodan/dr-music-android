@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 import '../../data/lyrics/lyrics.dart';
 import '../../data/models/track.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
 import 'lyrics_common.dart';
@@ -27,7 +28,7 @@ class LyricsScreen extends ConsumerWidget {
       appBar: AppBar(
         titleSpacing: 0,
         title: track == null
-            ? const Text('Letra')
+            ? Text(context.l10n.lyricsTitle)
             : Row(
                 children: [
                   Artwork(track: track, size: 40),
@@ -40,7 +41,7 @@ class LyricsScreen extends ConsumerWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                        Text(track.artist,
+                        Text(artistLabel(track.artist),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 13, color: AppColors.textDim)),
@@ -52,13 +53,14 @@ class LyricsScreen extends ConsumerWidget {
         actions: [
           if (track != null)
             IconButton(
-              tooltip: 'Modo karaoke',
+              tooltip: context.l10n.karaokeMode,
               icon: const Icon(LucideIcons.micVocal),
               onPressed: () => context.push('/karaoke'),
             ),
           if (track != null && hasText)
             PopupMenuButton<String>(
-              tooltip: 'Más opciones',
+              useRootNavigator: true, // por encima del mini reproductor
+              tooltip: context.l10n.trackMoreOptions,
               icon: const Icon(LucideIcons.ellipsisVertical),
               onSelected: (v) {
                 if (v == 'sync') showSyncSheet(context, ref, track);
@@ -67,9 +69,9 @@ class LyricsScreen extends ConsumerWidget {
               },
               itemBuilder: (_) => [
                 if (data!.status == LyricsStatus.synced)
-                  const PopupMenuItem(value: 'sync', child: Text('Ajustar sincronía')),
-                const PopupMenuItem(value: 'manual', child: Text('¿Letra equivocada? Buscar a mano')),
-                const PopupMenuItem(value: 'again', child: Text('Buscar la letra de nuevo')),
+                  PopupMenuItem(value: 'sync', child: Text(context.l10n.lyricsAdjustSync)),
+                PopupMenuItem(value: 'manual', child: Text(context.l10n.lyricsWrong)),
+                PopupMenuItem(value: 'again', child: Text(context.l10n.lyricsFetchAgain)),
               ],
             ),
         ],
@@ -84,9 +86,9 @@ class LyricsScreen extends ConsumerWidget {
                 : _PlainLyrics(text: data.plain),
           ),
           if (hasText)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 4),
-              child: Text('Letra: LRCLIB', style: TextStyle(color: AppColors.textFaint, fontSize: 11)),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(context.l10n.lyricsSource, style: const TextStyle(color: AppColors.textFaint, fontSize: 11)),
             ),
           if (track != null) _MiniControls(track: track),
         ],
@@ -103,7 +105,7 @@ class _PlainLyrics extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 40),
         children: [
-          const Text('Letra sin sincronizar', style: TextStyle(color: AppColors.textFaint, fontSize: 13)),
+          Text(context.l10n.lyricsUnsynced, style: const TextStyle(color: AppColors.textFaint, fontSize: 13)),
           const SizedBox(height: 12),
           Text(text, style: const TextStyle(fontSize: 20, height: 1.6, fontWeight: FontWeight.w600)),
         ],
@@ -236,14 +238,14 @@ class _MiniControls extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  tooltip: 'Anterior',
+                  tooltip: context.l10n.playPrevious,
                   iconSize: 28,
                   icon: const Icon(LucideIcons.skipBack, fill: 1),
                   onPressed: h.skipToPrevious,
                 ),
                 const SizedBox(width: 16),
                 IconButton.filled(
-                  tooltip: playing ? 'Pausar' : 'Reproducir',
+                  tooltip: playing ? context.l10n.playPause : context.l10n.commonPlay,
                   iconSize: 30,
                   style: IconButton.styleFrom(backgroundColor: AppColors.text, foregroundColor: AppColors.bg),
                   icon: Icon(playing ? LucideIcons.pause : LucideIcons.play, fill: 1),
@@ -251,7 +253,7 @@ class _MiniControls extends ConsumerWidget {
                 ),
                 const SizedBox(width: 16),
                 IconButton(
-                  tooltip: 'Siguiente',
+                  tooltip: context.l10n.playNext,
                   iconSize: 28,
                   icon: const Icon(LucideIcons.skipForward, fill: 1),
                   onPressed: h.skipToNext,

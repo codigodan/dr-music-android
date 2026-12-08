@@ -10,6 +10,7 @@ import '../../app/theme.dart';
 import '../../data/models/track.dart';
 import '../../data/radio/globe_data.dart';
 import '../../data/radio/radio_station.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import 'globe_painter.dart';
 import 'radio_screen.dart';
@@ -216,10 +217,10 @@ class _GlobeScreenState extends ConsumerState<GlobeScreen> with SingleTickerProv
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Globo de radios'),
+        title: Text(context.l10n.globeTitle),
         actions: [
           IconButton(
-            tooltip: 'Ir a mi país',
+            tooltip: context.l10n.globeGoToMyCountry,
             icon: const Icon(LucideIcons.locateFixed),
             onPressed: () {
               final code = ref.read(radioCountryProvider).toUpperCase();
@@ -288,20 +289,20 @@ class _GlobeScreenState extends ConsumerState<GlobeScreen> with SingleTickerProv
                         ),
                       ),
                       if (places.isLoading)
-                        const Positioned(
+                        Positioned(
                           left: 0,
                           right: 0,
                           top: 12,
-                          child: Center(child: _Pill(text: 'Cargando emisoras del mundo…', busy: true)),
+                          child: Center(child: _Pill(text: context.l10n.globeLoading, busy: true)),
                         ),
                       Positioned(
                         right: 10,
                         bottom: 12,
                         child: Column(
                           children: [
-                            _RoundButton(icon: LucideIcons.plus, tooltip: 'Acercar', onTap: () => _zoomBy(1.6)),
+                            _RoundButton(icon: LucideIcons.plus, tooltip: context.l10n.globeZoomIn, onTap: () => _zoomBy(1.6)),
                             const SizedBox(height: 8),
-                            _RoundButton(icon: LucideIcons.minus, tooltip: 'Alejar', onTap: () => _zoomBy(1 / 1.6)),
+                            _RoundButton(icon: LucideIcons.minus, tooltip: context.l10n.globeZoomOut, onTap: () => _zoomBy(1 / 1.6)),
                           ],
                         ),
                       ),
@@ -341,9 +342,12 @@ class _PlacePanel extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('No se pudieron cargar las emisoras. Revisa tu conexión.',
-                textAlign: TextAlign.center, style: TextStyle(color: AppColors.textDim)),
-            TextButton.icon(onPressed: onRetry, icon: const Icon(LucideIcons.rotateCw, size: 18), label: const Text('Reintentar')),
+            Text(context.l10n.globeLoadError,
+                textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textDim)),
+            TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(LucideIcons.rotateCw, size: 18),
+                label: Text(context.l10n.commonRetry)),
           ],
         ),
       );
@@ -351,9 +355,8 @@ class _PlacePanel extends ConsumerWidget {
       body = Center(
         child: Text(
           places.hasValue
-              ? 'Gira el globo y pon un punto en la mira, o tócalo para escucharlo. '
-                  '${_count(places.value!)} emisoras en ${places.value!.length} lugares.'
-              : 'Preparando el globo…',
+              ? context.l10n.globeHint(_count(places.value!), places.value!.length)
+              : context.l10n.globePreparing,
           textAlign: TextAlign.center,
           style: const TextStyle(color: AppColors.textDim, height: 1.4),
         ),
@@ -378,14 +381,14 @@ class _PlacePanel extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                       Text(
-                        p.stations.length == 1 ? '1 emisora' : '${p.stations.length} emisoras',
+                        context.l10n.radioStationCount(p.stations.length),
                         style: const TextStyle(color: AppColors.textDim, fontSize: 13),
                       ),
                     ],
                   ),
                 ),
                 IconButton.filled(
-                  tooltip: 'Escuchar',
+                  tooltip: context.l10n.globeListen,
                   icon: const Icon(LucideIcons.play, size: 20),
                   onPressed: () => ref.read(audioHandlerProvider).playRadio(p.stations, 0, skipBroken: true),
                 ),
@@ -492,8 +495,9 @@ class _GlobeBannerState extends ConsumerState<GlobeBanner> with SingleTickerProv
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onTap,
-        child: SizedBox(
-          height: 132,
+        // Alto mínimo 132; crece con la letra grande en vez de desbordarse.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 132),
           child: Stack(
             children: [
               Positioned(
@@ -517,13 +521,13 @@ class _GlobeBannerState extends ConsumerState<GlobeBanner> with SingleTickerProv
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Globo de radios',
-                        maxLines: 1, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    Text(context.l10n.globeTitle,
+                        maxLines: 1, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
                     Text(
                       places.isEmpty
-                          ? 'Gira el mundo y escucha emisoras en vivo de cualquier ciudad'
-                          : 'Gira el mundo: ${_PlacePanel._count(places)} emisoras en ${places.length} lugares',
+                          ? context.l10n.globeBannerEmpty
+                          : context.l10n.globeBannerCount(_PlacePanel._count(places), places.length),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: AppColors.textDim, fontSize: 13, height: 1.3),

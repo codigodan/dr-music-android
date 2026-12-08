@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/title_parser.dart';
+import '../../l10n/l10n.dart';
 import '../local/local_music.dart';
 import '../models/track.dart';
 import 'app_database.dart';
@@ -74,6 +75,12 @@ class LibraryRepository {
   var _local = <String, Track>{};
   final _stats = <String, ({int playCount, DateTime? lastPlayed, DateTime created, DateTime? likedAt, DateTime? downloadedAt})>{};
 
+  /// Géneros que la app encontró sola (id → género; null si se buscó y no hubo).
+  final _auto = <String, ({String? genre, DateTime checked})>{};
+
+  /// Canciones a las que el usuario les quitó el género a mano (no se les pone uno solo).
+  final _noGenre = <String>{};
+
   final _changes = StreamController<int>.broadcast();
   int _revision = 0;
 
@@ -91,16 +98,21 @@ class LibraryRepository {
     for (final r in await _db.query('songs')) {
       _put(r);
     }
+    for (final r in await _db.query('auto_genres')) {
+      _auto[r['id'] as String] =
+          (genre: r['genre'] as String?, checked: DateTime.fromMillisecondsSinceEpoch(r['checked_at'] as int));
+    }
   }
 
   void _put(Map<String, Object?> r) {
     final id = r['id'] as String;
+    r['genre'] == '' ? _noGenre.add(id) : _noGenre.remove(id);
     _songs[id] = Track(
       id: id,
       title: r['title'] as String,
       artist: r['artist'] as String,
       album: r['album'] as String?,
-      genre: r['genre'] as String?,
+      genre: (r['genre'] as String?)?.isEmpty ?? true ? null : r['genre'] as String,
       duration: r['duration_ms'] == null ? null : Duration(milliseconds: r['duration_ms'] as int),
       label: r['label'] as String?,
       localUri: r['file_uri'] as String?,
@@ -132,6 +144,8 @@ class LibraryRepository {
   Future<void> reloadAll() async {
     _songs.clear();
     _stats.clear();
+    _auto.clear();
+    _noGenre.clear();
     await _load();
     _notify();
   }
@@ -143,28 +157,40 @@ class LibraryRepository {
     final s = _songs[t.id];
     final local = _local[t.id];
     if (s == null) {
-      if (local == null || t.localUri == local.localUri) return t;
-      return t.copyWith(localUri: local.localUri);
+      if (local == null || t.localUri == local.localUri) return _withGenre(t);
+      return _withGenre(t.copyWith(localUri: local.localUri, genre: local.genre));
     }
     final uri = s.localUri ?? local?.localUri;
-    return t.copyWith(
+    return _withGenre(t.copyWith(
       title: s.title,
       artist: s.artist,
       album: s.album,
-      genre: s.genre,
+      // A mano, luego la etiqueta del archivo; el automático lo pone _withGenre.
+      genre: s.genre ?? local?.genre ?? t.genre,
       duration: s.duration ?? t.duration,
       localUri: uri,
       clearLocalUri: uri == null,
       liked: s.liked,
-    );
+    ));
+  }
+
+  /// Le pone el género automático si no tiene otro (ni se lo quitaron a mano).
+  Track _withGenre(Track t) {
+    if (_noGenre.contains(t.id)) return t.genre == null ? t : t.copyWith(clearGenre: true);
+    if (t.genre != null) return t;
+    final auto = _auto[t.id]?.genre;
+    return auto == null ? t : t.copyWith(genre: auto);
   }
 
   List<Track> enrichAll(List<Track> list) => [for (final t in list) enrich(t)];
 
   Track? byId(String id) {
     final s = _songs[id];
-    if (s == null) return _local[id];
-    return _local.containsKey(id) ? enrich(s) : s;
+    if (s == null) {
+      final l = _local[id];
+      return l == null ? null : _withGenre(l);
+    }
+    return enrich(s);
   }
 
   bool isLiked(String id) => _songs[id]?.liked ?? false;
@@ -192,10 +218,10 @@ class LibraryRepository {
   /// Todas las canciones conocidas: las de la base y las del celular.
   Iterable<Track> get _all sync* {
     for (final t in _songs.values) {
-      yield _local.containsKey(t.id) ? enrich(t) : t;
+      yield enrich(t);
     }
     for (final t in _local.values) {
-      if (!_songs.containsKey(t.id)) yield t;
+      if (!_songs.containsKey(t.id)) yield _withGenre(t);
     }
   }
 
@@ -253,9 +279,10 @@ class LibraryRepository {
     return liked;
   }
 
+  /// Género elegido a mano (gana a la etiqueta y al automático). null: sin género.
   Future<void> setGenre(Track t, String? genre) async {
     await ensureSong(t);
-    await _db.update('songs', {'genre': genre}, where: 'id = ?', whereArgs: [t.id]);
+    await _db.update('songs', {'genre': genre ?? ''}, where: 'id = ?', whereArgs: [t.id]);
     await _reload(t.id);
     _notify();
   }
@@ -311,6 +338,9 @@ class LibraryRepository {
     return out.values.toList();
   }
 
+  /// Veces que se escuchó la canción.
+  int playCountOf(Track t) => _stats[t.id]?.playCount ?? 0;
+
   /// Cuándo entró la canción a tu biblioteca (o al celular).
   DateTime addedAt(Track t) {
     final s = _stats[t.id];
@@ -361,13 +391,58 @@ class LibraryRepository {
 
   // ------------------------------------------------------------ géneros
 
+  /// ¿Hay que buscarle género? (no tiene ninguno y no se buscó hace poco).
+  bool needsAutoGenre(Track t, {Duration retry = const Duration(days: 30)}) {
+    if (_noGenre.contains(t.id) || t.genre != null) return false;
+    final a = _auto[t.id];
+    return a == null || (a.genre == null && DateTime.now().difference(a.checked) > retry);
+  }
+
+  /// Guarda el género que se encontró solo ([genre] null: se buscó y no hubo).
+  Future<void> setAutoGenre(String id, String? genre, String source, {bool notify = true}) async {
+    final now = DateTime.now();
+    _auto[id] = (genre: genre, checked: now);
+    await _db.insert(
+      'auto_genres',
+      {'id': id, 'genre': genre, 'source': source, 'checked_at': now.millisecondsSinceEpoch},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    if (notify && genre != null) _notify();
+  }
+
+  /// Avisa a la interfaz (tras guardar varios géneros seguidos sin avisar).
+  void notifyChanged() => _notify();
+
+  /// Cuántas canciones tienen género automático (para Ajustes y la prueba).
+  int get autoGenreCount => _auto.values.where((a) => a.genre != null).length;
+
+  /// Olvida los géneros automáticos (Ajustes → volver a buscar).
+  Future<void> clearAutoGenres() async {
+    await _db.delete('auto_genres');
+    _auto.clear();
+    _notify();
+  }
+
+  /// Los géneros de la lista (en su orden) y, al final, los que traen las etiquetas de
+  /// los archivos y no están en la lista.
   Future<List<LibraryGroup>> genres() async {
     final rows = await _db.query('genres', orderBy: 'position');
+    final names = [for (final r in rows) r['name'] as String];
+    final known = {for (final n in names) normalizeName(n)};
+    final byGenre = <String, List<Track>>{};
+    final shown = <String, String>{};
+    for (final t in _all) {
+      final g = t.genre;
+      if (g == null) continue;
+      final k = normalizeName(g);
+      (byGenre[k] ??= []).add(t);
+      shown.putIfAbsent(k, () => g);
+    }
+    final extra = [for (final e in shown.entries) if (!known.contains(e.key)) e.value]..sort();
     return [
-      for (final r in rows)
+      for (final name in [...names, ...extra])
         () {
-          final name = r['name'] as String;
-          final songs = songsByGenre(name);
+          final songs = List.of(byGenre[normalizeName(name)] ?? const <Track>[])..sort(_byArtistTitle);
           return LibraryGroup(name, songs.length, [for (final t in songs.take(4)) t.id]);
         }(),
     ];
@@ -571,7 +646,8 @@ class LibraryRepository {
     const minSongs = mixMinSongs, maxSongs = 50;
     final now = today ?? DateTime.now();
     final day = '${now.year}-${now.month}-${now.day}';
-    final songs = _all.toList();
+    // Las mezclas largas no entran: un mix es de canciones.
+    final songs = _all.where((t) => !t.isLongMix).toList();
     if (songs.length < minSongs) return const [];
     final monthAgo = now.subtract(const Duration(days: 30)).millisecondsSinceEpoch;
 
@@ -629,24 +705,47 @@ class LibraryRepository {
     daily.shuffle(rng);
     mixes.add(Mix(
       id: 'daily',
-      title: 'Mix diario',
-      subtitle: 'Cambia cada día · ${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}',
+      title: l10n.mixDailyTitle,
+      subtitle: l10n.mixDailySubtitle(now.day.toString().padLeft(2, '0'), now.month.toString().padLeft(2, '0')),
       tracks: daily.take(maxSongs).toList(),
     ));
 
     if (top.length >= minSongs) {
       mixes.add(Mix(
-          id: 'top', title: 'Tus favoritas de siempre', subtitle: 'Las que más has escuchado', tracks: top.take(maxSongs).toList()));
+          id: 'top', title: l10n.mixTopTitle, subtitle: l10n.mixTopSubtitle, tracks: top.take(maxSongs).toList()));
     }
     if (topMonth.length >= minSongs) {
       mixes.add(Mix(
-          id: 'month', title: 'Lo más escuchado del mes', subtitle: 'Tus últimos 30 días', tracks: topMonth.take(maxSongs).toList()));
+          id: 'month', title: l10n.mixMonthTitle, subtitle: l10n.mixMonthSubtitle, tracks: topMonth.take(maxSongs).toList()));
     }
     final artistRng = Random('$day-artists'.hashCode);
     for (final e in candidates.take(4)) {
       final name = artistName[e.key]!;
       final list = List.of(e.value)..shuffle(artistRng);
-      mixes.add(Mix(id: 'artist:${e.key}', title: 'Mix de $name', subtitle: '$name y más', tracks: list.take(maxSongs).toList()));
+      mixes.add(Mix(id: 'artist:${e.key}', title: l10n.mixArtistTitle(name), subtitle: l10n.mixArtistSubtitle(name), tracks: list.take(maxSongs).toList()));
+    }
+
+    // Por género ("Mix de Salsa"): los que más escuchas, con al menos 8 canciones.
+    final byGenre = <String, List<Track>>{};
+    for (final t in songs) {
+      final g = t.genre;
+      if (g != null && g != 'Otros') (byGenre[g] ??= []).add(t);
+    }
+    final genreList = byGenre.entries.where((e) => e.value.length >= 8).toList()
+      ..sort((a, b) {
+        final c = score(b.value).compareTo(score(a.value));
+        return c != 0 ? c : b.value.length.compareTo(a.value.length);
+      });
+    final genreRng = Random('$day-genres'.hashCode);
+    for (final e in genreList.take(4)) {
+      final list = List.of(e.value)..shuffle(genreRng);
+      mixes.add(Mix(
+        // Sin "/" ni espacios: el id va en la ruta (/mix/genre-hip-hop-rap).
+        id: 'genre-${normalizeName(e.key).replaceAll(RegExp('[^a-z0-9]+'), '-')}',
+        title: l10n.mixGenreTitle(e.key),
+        subtitle: l10n.mixGenreSubtitle(e.key),
+        tracks: list.take(maxSongs).toList(),
+      ));
     }
     return mixes;
   }

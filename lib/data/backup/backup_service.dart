@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../l10n/l10n.dart';
 import '../library/library_repository.dart';
 import '../radio/radio_repository.dart';
 
@@ -24,10 +25,10 @@ class BackupSummary {
 
   @override
   String toString() => [
-        '$liked ${liked == 1 ? 'me gusta' : 'me gusta'}',
-        '$playlists ${playlists == 1 ? 'lista' : 'listas'}',
-        '$plays ${plays == 1 ? 'escucha' : 'escuchas'} en el historial',
-        '$stations ${stations == 1 ? 'emisora favorita' : 'emisoras favoritas'}',
+        l10n.backupSumLiked(liked),
+        l10n.backupSumPlaylists(playlists),
+        l10n.backupSumPlays(plays),
+        l10n.backupSumStations(stations),
       ].join(' · ');
 }
 
@@ -83,13 +84,13 @@ class BackupService {
     try {
       j = jsonDecode(text);
     } catch (_) {
-      throw const BackupException('El archivo no es una copia de DR Music Free.');
+      throw BackupException(l10n.backupNotBackup);
     }
     if (j is! Map<String, dynamic> || j['format'] != format || j['tables'] is! Map) {
-      throw const BackupException('El archivo no es una copia de DR Music Free.');
+      throw BackupException(l10n.backupNotBackup);
     }
     if ((j['version'] as num? ?? 0) > version) {
-      throw const BackupException('La copia es de una versión más nueva de la app. Actualiza la app primero.');
+      throw BackupException(l10n.backupTooNew);
     }
     return j;
   }

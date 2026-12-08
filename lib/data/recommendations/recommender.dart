@@ -53,7 +53,7 @@ class Recommender {
   }
 
   static bool _fits(Track t) =>
-      !t.isLong && (t.duration == null || t.duration! >= const Duration(minutes: 1));
+      !t.isLongMix && (t.duration == null || t.duration! >= const Duration(minutes: 1));
 
   /// Id de YouTube para pedir el Mix: las del celular se buscan por artista y título.
   Future<String?> _youtubeId(Track t) async {
@@ -110,6 +110,7 @@ class Recommender {
     final byArtist = <String, ({String name, Track seed, int plays})>{};
     final genres = <String, int>{};
     for (final c in counts) {
+      if (c.track.isLongMix) continue; // una mezcla larga no es buena semilla
       final name = splitArtists(c.track.artist).firstOrNull;
       if (c.track.genre != null) genres[c.track.genre!] = (genres[c.track.genre!] ?? 0) + c.plays;
       if (name == null || name == 'Artista desconocido') continue;

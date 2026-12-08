@@ -5,12 +5,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
-import '../../core/app_settings.dart';
-import '../../core/backgrounds.dart';
 import '../../core/format.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
 import '../../data/downloads/download_manager.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/app_backdrop.dart';
 import '../../widgets/artwork.dart';
 import '../../widgets/playlist_picker.dart';
 import '../../widgets/track_tile.dart';
@@ -31,6 +31,7 @@ class NowPlayingScreen extends ConsumerWidget {
     final radio = track?.isRadio ?? false;
 
     return Scaffold(
+      backgroundColor: AppColors.bg, // opaca: tapa la pantalla de abajo al subir
       body: Stack(
         children: [
           // Halo radial: colores de la carátula o el fondo elegido en Ajustes.
@@ -45,44 +46,78 @@ class NowPlayingScreen extends ConsumerWidget {
                     radioName: ref.read(audioHandlerProvider).radioName,
                     onQueue: () => showQueueSheet(context),
                   ),
-                  // La carátula ocupa lo que quede, sin desbordar en pantallas bajas.
                   Expanded(
                     child: LayoutBuilder(
-                      builder: (_, c) {
-                        final size = c.maxWidth < c.maxHeight - 32 ? c.maxWidth : c.maxHeight - 32;
-                        return Center(
-                          child: Hero(
-                            tag: 'artwork',
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(AppRadius.lg),
-                                boxShadow: const [
-                                  BoxShadow(color: Color(0x8C000000), blurRadius: 40, offset: Offset(0, 18)),
-                                ],
+                      builder: (_, box) {
+                        Widget artwork(double size) => Hero(
+                              tag: 'artwork',
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                                  boxShadow: const [
+                                    BoxShadow(color: Color(0x8C000000), blurRadius: 40, offset: Offset(0, 18)),
+                                  ],
+                                ),
+                                child: Artwork(track: track, size: size, radius: AppRadius.lg, large: true),
                               ),
-                              child: Artwork(track: track, size: size, radius: AppRadius.lg, large: true),
+                            );
+                        final details = [
+                          _Titles(track: track),
+                          const SizedBox(height: 18),
+                          preparing != null
+                              ? SizedBox(
+                                  height: 60,
+                                  child: Center(child: PreparingLabel(since: preparing.since, fontSize: 14, center: true)),
+                                )
+                              : radio
+                              ? const _LiveBadge()
+                              : _SeekBar(duration: item?.duration),
+                          const SizedBox(height: 8),
+                          _Controls(radio: radio),
+                          const SizedBox(height: 8),
+                          if (track != null && !radio) _Actions(track: track),
+                          if (radio) const _StationInfo(),
+                          const SizedBox(height: 12),
+                        ];
+                        // Acostado: carátula a la izquierda y controles a la derecha (se desplazan
+                        // si no caben, p. ej. con letra grande).
+                        if (box.maxWidth > box.maxHeight) {
+                          final size = (box.maxHeight - 24).clamp(0.0, box.maxWidth * .42);
+                          return Row(
+                            children: [
+                              artwork(size),
+                              const SizedBox(width: 28),
+                              Expanded(
+                                child: Center(
+                                  child: SingleChildScrollView(
+                                    child: Column(mainAxisSize: MainAxisSize.min, children: details),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        // Vertical: los controles toman su alto (como máximo el que deje 120 para la
+                        // carátula; si no caben se desplazan) y la carátula ocupa lo que quede.
+                        return Column(
+                          children: [
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (_, c) => Center(
+                                  child: artwork((c.maxWidth < c.maxHeight - 32 ? c.maxWidth : c.maxHeight - 32)
+                                      .clamp(0.0, double.infinity)),
+                                ),
+                              ),
                             ),
-                          ),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxHeight: (box.maxHeight - 120).clamp(0.0, double.infinity)),
+                              child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: details)),
+                            ),
+                          ],
                         );
                       },
                     ),
                   ),
-                  _Titles(track: track),
-                  const SizedBox(height: 18),
-                  preparing != null
-                      ? SizedBox(
-                          height: 60,
-                          child: Center(child: PreparingLabel(since: preparing.since, fontSize: 14, center: true)),
-                        )
-                      : radio
-                      ? const _LiveBadge()
-                      : _SeekBar(duration: item?.duration),
-                  const SizedBox(height: 8),
-                  _Controls(radio: radio),
-                  const SizedBox(height: 8),
-                  if (track != null && !radio) _Actions(track: track),
-                  if (radio) const _StationInfo(),
-                  const SizedBox(height: 12),
                 ],
               ),
             ),
@@ -106,13 +141,13 @@ class _TopBar extends StatelessWidget {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Cerrar',
+          tooltip: context.l10n.commonClose,
           icon: const Icon(LucideIcons.chevronDown, size: 28),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         Expanded(
           child: Text(
-            radio ? 'RADIO EN VIVO' : (radioName?.toUpperCase() ?? 'REPRODUCIENDO'),
+            radio ? context.l10n.playLiveRadio : (radioName?.toUpperCase() ?? context.l10n.playNowPlayingUpper),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -128,7 +163,7 @@ class _TopBar extends StatelessWidget {
         const SleepTimerButton(),
         if (!radio)
             IconButton(
-                tooltip: 'A continuación',
+                tooltip: context.l10n.queueTitle,
                 icon: const Icon(LucideIcons.listMusic, size: 24),
                 onPressed: onQueue,
               ),
@@ -152,7 +187,7 @@ class _Titles extends ConsumerWidget {
         children: [
           Expanded(child: _texts()),
           IconButton(
-            tooltip: fav ? 'Quitar de emisoras favoritas' : 'Emisora favorita',
+            tooltip: fav ? context.l10n.playUnfavoriteStation : context.l10n.playFavoriteStation,
             iconSize: 28,
             icon: Icon(
               fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
@@ -168,7 +203,7 @@ class _Titles extends ConsumerWidget {
         Expanded(child: _texts()),
         if (t != null)
           IconButton(
-            tooltip: t.liked ? 'Quitar de Tus me gusta' : 'Me gusta',
+            tooltip: t.liked ? context.l10n.trackUnlike : context.l10n.trackLike,
             iconSize: 28,
             icon: AnimatedSwitcher(
               duration: AppMotion.normal,
@@ -197,7 +232,7 @@ class _Titles extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          track?.artist ?? '',
+          artistLabel(track?.artist ?? ''),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 16, color: AppColors.textDim),
@@ -281,12 +316,12 @@ class _Controls extends ConsumerWidget {
           const SizedBox(width: 48)
         else
           IconButton(
-            tooltip: shuffle ? 'Aleatorio: sí' : 'Aleatorio: no',
+            tooltip: shuffle ? context.l10n.playShuffleOn : context.l10n.playShuffleOff,
             icon: Icon(LucideIcons.shuffle, size: 22, color: shuffle ? AppColors.accent : AppColors.textDim),
             onPressed: () => h.setShuffleMode(shuffle ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all),
           ),
         IconButton(
-          tooltip: radio ? 'Emisora anterior' : 'Anterior',
+          tooltip: radio ? context.l10n.playPrevStation : context.l10n.playPrevious,
           iconSize: 34,
           icon: const Icon(LucideIcons.skipBack, fill: 1),
           onPressed: h.skipToPrevious,
@@ -313,7 +348,7 @@ class _Controls extends ConsumerWidget {
           ),
         ),
         IconButton(
-          tooltip: radio ? 'Emisora siguiente' : 'Siguiente',
+          tooltip: radio ? context.l10n.playNextStation : context.l10n.playNext,
           iconSize: 34,
           icon: const Icon(LucideIcons.skipForward, fill: 1),
           onPressed: h.skipToNext,
@@ -323,9 +358,9 @@ class _Controls extends ConsumerWidget {
         else
           IconButton(
             tooltip: switch (repeat) {
-              AudioServiceRepeatMode.one => 'Repetir: una',
-              AudioServiceRepeatMode.all => 'Repetir: todas',
-              _ => 'Repetir: no',
+              AudioServiceRepeatMode.one => context.l10n.playRepeatOne,
+              AudioServiceRepeatMode.all => context.l10n.playRepeatAll,
+              _ => context.l10n.playRepeatOff,
             },
             icon: Icon(
               repeat == AudioServiceRepeatMode.one ? LucideIcons.repeat1 : LucideIcons.repeat,
@@ -357,17 +392,17 @@ class _Actions extends ConsumerWidget {
       }),
     );
     final (IconData icon, String label, Color color) = track.isDownloaded
-        ? (LucideIcons.circleCheck, 'Descargada', AppColors.accent)
+        ? (LucideIcons.circleCheck, context.l10n.trackDownloaded, AppColors.accent)
         : switch (task?.$1) {
-            null => (LucideIcons.download, 'Descargar', AppColors.textDim),
-            DownloadStatus.queued => (LucideIcons.clock, 'En cola', AppColors.textDim),
+            null => (LucideIcons.download, context.l10n.trackDownload, AppColors.textDim),
+            DownloadStatus.queued => (LucideIcons.clock, context.l10n.trackQueued, AppColors.textDim),
             DownloadStatus.downloading => (
               LucideIcons.download,
-              task!.$2 > 0 ? '${task.$2} %' : 'Preparando',
+              task!.$2 > 0 ? '${task.$2} %' : context.l10n.trackPreparing,
               AppColors.accent,
             ),
-            DownloadStatus.processing => (LucideIcons.download, 'Guardando', AppColors.accent),
-            DownloadStatus.failed => (LucideIcons.rotateCw, 'Reintentar', AppColors.danger),
+            DownloadStatus.processing => (LucideIcons.download, context.l10n.trackSaving, AppColors.accent),
+            DownloadStatus.failed => (LucideIcons.rotateCw, context.l10n.commonRetry, AppColors.danger),
           };
     Widget action(IconData icon, String label, Color color, VoidCallback onTap) => Expanded(
       child: InkWell(
@@ -397,12 +432,12 @@ class _Actions extends ConsumerWidget {
         }),
         action(
           LucideIcons.listPlus,
-          'Añadir a lista',
+          context.l10n.playAddToPlaylist,
           AppColors.textDim,
           () => showPlaylistPicker(context, ref, [track]),
         ),
-        action(LucideIcons.micVocal, 'Letra', AppColors.textDim, () => context.push('/letra')),
-        action(LucideIcons.ellipsis, 'Más', AppColors.textDim, () => showTrackMenu(context, ref, track)),
+        action(LucideIcons.micVocal, context.l10n.lyricsTitle, AppColors.textDim, () => context.push('/letra')),
+        action(LucideIcons.ellipsis, context.l10n.playMore, AppColors.textDim, () => showTrackMenu(context, ref, track)),
       ],
     );
   }
@@ -422,14 +457,14 @@ class _LiveBadge extends StatelessWidget {
           color: AppColors.danger.withValues(alpha: .16),
           borderRadius: BorderRadius.circular(99),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.circle, size: 9, color: AppColors.danger),
-            SizedBox(width: 7),
+            const Icon(Icons.circle, size: 9, color: AppColors.danger),
+            const SizedBox(width: 7),
             Text(
-              'EN VIVO',
-              style: TextStyle(fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.w800, color: AppColors.danger),
+              context.l10n.playLive,
+              style: const TextStyle(fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.w800, color: AppColors.danger),
             ),
           ],
         ),
@@ -463,29 +498,12 @@ class _StationInfo extends ConsumerWidget {
 }
 
 /// Fondo de "Reproduciendo": cambia suave de una canción a otra.
-class NowPlayingBackdrop extends ConsumerWidget {
+/// Fondo de Reproduciendo: el mismo de toda la app (Ajustes → Fondo). La pantalla lleva el
+/// suyo propio porque sube por encima de las demás y debe taparlas mientras se desliza.
+class NowPlayingBackdrop extends StatelessWidget {
   const NowPlayingBackdrop({super.key, required this.trackId});
   final String? trackId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final choice = NowPlayingBackground.byId(ref.watch(appSettingsProvider.select((s) => s.background)));
-    final id = trackId;
-    final colors = choice.colors ??
-        (id == null
-            ? NowPlayingBackground.fallback
-            : ref.watch(coverColorsProvider(id)).value ?? NowPlayingBackground.fallback);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 700),
-      curve: Curves.easeOut,
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(0, -.55),
-          radius: 1.1,
-          colors: colors,
-          stops: const [0, .45, 1],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const AppBackdrop();
 }

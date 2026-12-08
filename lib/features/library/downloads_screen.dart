@@ -4,54 +4,69 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../../data/downloads/download_manager.dart';
+import '../../data/library/library_filter.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
 import '../../widgets/playlist_picker.dart';
-import '../../widgets/track_tile.dart';
 import 'collection_widgets.dart';
+import 'library_filter_bar.dart';
 
 /// Descargas: la cola con su progreso y las canciones ya descargadas.
-class DownloadsScreen extends ConsumerWidget {
+class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
+  var _filter = const LibraryFilter();
+
+  @override
+  Widget build(BuildContext context) {
     ref.watch(libraryRevisionProvider);
     final manager = ref.watch(downloadManagerProvider);
-    final done = ref.read(libraryProvider).downloadedSongs;
+    final lib = ref.read(libraryProvider);
+    final all = lib.downloadedSongs;
+    final done = applyLibraryFilter(lib, all, _filter);
     final tasks = manager.tasks;
     final failed = tasks.where((t) => t.status == DownloadStatus.failed).length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Descargas'),
+        title: Text(context.l10n.dlTitle),
         actions: [
           if (tasks.isNotEmpty)
             PopupMenuButton<String>(
+              useRootNavigator: true, // por encima del mini reproductor
               icon: const Icon(LucideIcons.ellipsisVertical),
               onSelected: (v) async {
                 if (v == 'cancel' &&
                     await confirm(context,
-                        title: 'Cancelar descargas', text: '¿Cancelar todas las descargas pendientes?', action: 'Cancelar todas')) {
+                        title: context.l10n.dlCancelTitle, text: context.l10n.dlCancelText, action: context.l10n.dlCancelAll)) {
                   await manager.cancelAll();
                 }
                 if (v == 'clear') manager.clearFailed();
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'cancel', child: Text('Cancelar todas')),
-                if (failed > 0) const PopupMenuItem(value: 'clear', child: Text('Quitar las fallidas')),
+                PopupMenuItem(value: 'cancel', child: Text(context.l10n.dlCancelAll)),
+                if (failed > 0) PopupMenuItem(value: 'clear', child: Text(context.l10n.dlClearFailed)),
               ],
             ),
         ],
       ),
-      body: CustomScrollView(
-        slivers: [
+      body: TrackScrollView(
+        tracks: done,
+        sort: _filter.sort,
+        itemBuilder: (_, i) => filteredTrackTile(ref, done, i),
+        header: [
           if (tasks.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
                 child: Text(
-                  manager.pending > 0 ? 'Descargando · ${countText(manager.pending)} en cola' : 'Con errores',
+                  manager.pending > 0 ? context.l10n.dlQueueHeader(countText(manager.pending)) : context.l10n.dlWithErrors,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -64,30 +79,35 @@ class DownloadsScreen extends ConsumerWidget {
           ],
           SliverToBoxAdapter(
             child: CollectionHeader(
-              title: 'Descargadas',
-              tracks: done,
-              kind: 'Suenan sin internet',
+              title: context.l10n.dlDownloaded,
+              tracks: all,
+              kind: context.l10n.dlOffline,
               icon: LucideIcons.circleArrowDown,
-              extraInfo: 'Música/DR Music Free',
+              extraInfo: context.l10n.dlFolder,
             ),
           ),
-          if (done.isEmpty)
-            const SliverToBoxAdapter(
-              child: EmptyMessage(
-                icon: LucideIcons.download,
-                title: 'Aún no hay descargas',
-                text: 'Abre el menú ⋮ de una canción y toca "Descargar". Se guardan en M4A con carátula '
-                    'en la carpeta Música/DR Music Free.',
+          if (all.isNotEmpty)
+            SliverToBoxAdapter(
+              child: LibraryFilterBar(
+                filter: _filter,
+                source: all,
+                hint: context.l10n.filtHintHere,
+                onChanged: (f) => setState(() => _filter = f),
               ),
             ),
-          SliverList.builder(
-            itemCount: done.length,
-            itemBuilder: (_, i) => TrackTile(
-              track: done[i],
-              onTap: () => playCollection(ref, done, start: i),
+          if (all.isEmpty)
+            SliverToBoxAdapter(
+              child: EmptyMessage(
+                icon: LucideIcons.download,
+                title: context.l10n.dlEmptyTitle,
+                text: context.l10n.dlEmptyText,
+              ),
+            )
+          else if (done.isEmpty)
+            SliverToBoxAdapter(
+              child: EmptyMessage(
+                  icon: LucideIcons.searchX, title: context.l10n.filtNoResultsTitle, text: context.l10n.filtNoResultsText),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
     );
@@ -104,11 +124,11 @@ class _TaskTile extends StatelessWidget {
     final t = task.track;
     final failed = task.status == DownloadStatus.failed;
     final text = switch (task.status) {
-      DownloadStatus.queued => 'En cola',
+      DownloadStatus.queued => context.l10n.dlQueued,
       DownloadStatus.downloading =>
-        task.progress > 0 ? 'Descargando ${task.progress.round()} %' : 'Preparando (yt-dlp)…',
-      DownloadStatus.processing => 'Guardando con carátula…',
-      DownloadStatus.failed => task.error ?? 'Error',
+        task.progress > 0 ? context.l10n.dlProgress(task.progress.round()) : context.l10n.dlPreparing,
+      DownloadStatus.processing => context.l10n.dlSaving,
+      DownloadStatus.failed => task.error ?? context.l10n.dlError,
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
@@ -143,9 +163,9 @@ class _TaskTile extends StatelessWidget {
             ),
           ),
           if (failed)
-            IconButton(tooltip: 'Reintentar', icon: const Icon(LucideIcons.rotateCw), onPressed: () => manager.retry(t.id)),
+            IconButton(tooltip: context.l10n.commonRetry, icon: const Icon(LucideIcons.rotateCw), onPressed: () => manager.retry(t.id)),
           IconButton(
-            tooltip: failed ? 'Quitar' : 'Cancelar',
+            tooltip: failed ? context.l10n.dlRemove : context.l10n.commonCancel,
             icon: const Icon(LucideIcons.x),
             onPressed: () => manager.cancel(t.id),
           ),

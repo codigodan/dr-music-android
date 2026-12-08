@@ -131,11 +131,11 @@ Future<void> runCdTest(DrAudioHandler h, LibraryRepository lib) async {
     // ------------------------------------------------------------ búsqueda en la biblioteca
     final all = await lib.searchableSongs();
     _log('para buscar: ${all.length} canciones');
-    appRouter.go('/biblioteca/buscar?q=salsa');
+    appRouter.go('/biblioteca?q=salsa');
     await _capture('buscar_salsa', waitMs: 3500);
-    appRouter.go('/biblioteca/buscar?orden=artist');
+    appRouter.go('/biblioteca?orden=artist');
     await _capture('buscar_artista', waitMs: 3500);
-    appRouter.go('/biblioteca/buscar?orden=recent');
+    appRouter.go('/biblioteca?orden=recent');
     await _capture('buscar_recientes', waitMs: 3500);
 
     // ------------------------------------------------------------ reproduciendo y notificación

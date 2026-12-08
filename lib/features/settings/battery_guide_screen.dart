@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/theme.dart';
 import '../../core/app_settings.dart';
+import '../../l10n/l10n.dart';
 import '../../system/system_channel.dart';
 
 /// Guía para que Android (y sobre todo HyperOS) no cierre la música.
@@ -41,7 +42,7 @@ class _BatteryGuideScreenState extends ConsumerState<BatteryGuideScreen> {
   Widget build(BuildContext context) {
     final status = ref.watch(backgroundStatusProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Música sin cortes')),
+      appBar: AppBar(title: Text(context.l10n.batteryTitle)),
       body: status.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
@@ -50,56 +51,52 @@ class _BatteryGuideScreenState extends ConsumerState<BatteryGuideScreen> {
           children: [
             Text(
               s.device.isXiaomi
-                  ? 'Tu ${s.device.manufacturer} (${s.device.model}) con HyperOS cierra las apps en segundo plano '
-                      'para ahorrar batería. Con estos pasos la música sigue sonando con la pantalla apagada.'
-                  : 'Con estos pasos la música sigue sonando con la pantalla apagada.',
+                  ? context.l10n.batteryIntroXiaomi(s.device.manufacturer, s.device.model)
+                  : context.l10n.batteryIntro,
               style: const TextStyle(color: AppColors.textDim, height: 1.45),
             ),
             const SizedBox(height: 16),
             _Step(
               n: 1,
               done: s.notifications,
-              title: 'Permitir notificaciones',
-              text: 'Los controles de la música aparecen en la notificación y en la pantalla de bloqueo.',
-              action: 'Permitir',
+              title: context.l10n.batteryNotifTitle,
+              text: context.l10n.batteryNotifText,
+              action: context.l10n.batteryAllow,
               onAction: _notifications,
             ),
             _Step(
               n: 2,
               done: s.batteryOk,
-              title: 'Batería: Sin restricciones',
+              title: context.l10n.batteryRestrictTitle,
               text: s.device.isXiaomi
-                  ? 'Toca "Quitar restricción" y acepta. Si no aparece el aviso, entra a "Ajustes de batería" '
-                      'y elige "Sin restricciones".'
-                  : 'Toca "Quitar restricción" y acepta "Permitir".',
-              action: 'Quitar restricción',
+                  ? context.l10n.batteryRestrictTextXiaomi
+                  : context.l10n.batteryRestrictText,
+              action: context.l10n.batteryRemoveRestriction,
               onAction: () async {
                 await SystemChannel.requestIgnoreBatteryOptimizations();
               },
-              secondary: s.device.isXiaomi ? 'Ajustes de batería' : null,
+              secondary: s.device.isXiaomi ? context.l10n.batterySettings : null,
               onSecondary: SystemChannel.openAppBatterySettings,
             ),
             if (s.device.isXiaomi)
               _Step(
                 n: 3,
                 done: s.autostartDone,
-                title: 'Activar inicio automático',
-                text: 'Busca "DR Music" en la lista y activa el interruptor. Android no deja comprobarlo, '
-                    'así que márcalo aquí cuando lo hayas hecho.',
-                action: 'Abrir inicio automático',
+                title: context.l10n.batteryAutostartTitle,
+                text: context.l10n.batteryAutostartText,
+                action: context.l10n.batteryOpenAutostart,
                 onAction: SystemChannel.openAutostart,
                 footer: CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('Ya lo activé'),
+                  title: Text(context.l10n.batteryAutostartDone),
                   value: s.autostartDone,
                   onChanged: (v) => ref.read(appSettingsProvider.notifier).setAutostartDone(v ?? false),
                 ),
               ),
             if (s.device.isXiaomi)
-              const _Tip(
-                text: 'Consejo extra: en Recientes, mantén presionada la tarjeta de DR Music y toca el candado. '
-                    'Así HyperOS no la cierra al limpiar la memoria.',
+              _Tip(
+                text: context.l10n.batteryTip,
               ),
           ],
         ),
@@ -156,7 +153,7 @@ class _Step extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-                if (done) const Text('Listo', style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600)),
+                if (done) Text(context.l10n.batteryDone, style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600)),
               ],
             ),
             const SizedBox(height: 8),

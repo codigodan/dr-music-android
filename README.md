@@ -1,11 +1,16 @@
 # DR Music Free para Android
 
+**Español** · [English](README.en.md)
+
 Reproductor de música **gratis y de código abierto** para Android. Es la versión móvil de
 DR Music Free para escritorio, hecha en Flutter. Busca y reproduce música de YouTube
 directamente desde el celular con [yt-dlp](https://github.com/yt-dlp/yt-dlp), sin servidor y sin
 anuncios.
 
 > **Estado:** en desarrollo (fase 5 de 5). F1, F2, F3 y F4 terminadas.
+
+La app está en **español, inglés y portugués**: usa el idioma del celular (español si el tuyo no
+está) y se puede cambiar en Ajustes → Idioma.
 
 ## Funciones
 
@@ -16,7 +21,7 @@ anuncios.
 | F3 | Música local del celular y radio en vivo ([Radio Browser](https://www.radio-browser.info)): países por continente, "Sorpréndeme" y géneros de todo el mundo | Lista |
 | F4 | Letras sincronizadas ([LRCLIB](https://lrclib.net)) que se guardan para verlas sin internet, ajuste de sincronía, "Buscar letra" a mano (corrigiendo título y artista) y modo karaoke a pantalla completa | Lista |
 | Extras | Búsqueda con pestañas (canciones, artistas, listas y álbumes) y scroll infinito; reproducción automática, "Iniciar radio" y "Para ti" sin repetir lo escuchado; temporizador para dormir; copia de seguridad en un archivo; aviso de nuevas versiones | Lista |
-| F5 | Diseño final, mapa interactivo de la radio (tocar un lugar y oír sus emisoras), bienvenida con nombre, fondos personalizados, APK firmado, página web y publicación | Pendiente |
+| F5 | Diseño final, globo interactivo de la radio (tocar un lugar y oír sus emisoras), bienvenida con nombre, fondo para toda la app, carátulas para la música del celular, buscar en tu música y filtrar la biblioteca por género y orden, géneros automáticos y mixes por género, idiomas (español, inglés y portugués), APK firmado, página web y publicación | En curso |
 
 ## Plan de la F5 (publicación)
 
@@ -40,6 +45,13 @@ En este orden:
 Donaciones voluntarias y discretas: botón "Invítame un café ☕" en la página y en
 Ajustes → Acerca de, con Ko-fi y una llave Bre-B tipo alias. La app es y seguirá siendo gratis.
 
+## Para la 1.1
+
+Las funciones de la versión 1.0 están cerradas. Las ideas nuevas se anotan aquí y llegan
+después del primer lanzamiento:
+
+- (Por ahora vacía.)
+
 ## Instalación
 
 El APK se publica en la sección **Releases** de este repositorio (no está en Play Store).
@@ -56,6 +68,8 @@ flutter run            # en un celular conectado por USB
 flutter build apk      # APK de prueba
 ```
 
+Las traducciones están en `lib/l10n/app_es.arb` (principal), `app_en.arb` y `app_pt.arb`.
+
 ## Tecnologías
 
 - [Flutter](https://flutter.dev): interfaz.
@@ -66,6 +80,8 @@ flutter build apk      # APK de prueba
   reproducción en segundo plano.
 - [Riverpod](https://riverpod.dev): estado de la app.
 - [LRCLIB](https://lrclib.net): letras. [Radio Browser](https://www.radio-browser.info): emisoras de radio.
+  [Deezer](https://developers.deezer.com/api) e [iTunes Search](https://performance-partners.apple.com/search-api):
+  carátulas para la música que no trae la suya y el género de cada canción (sin claves).
 
 ## Aviso legal
 

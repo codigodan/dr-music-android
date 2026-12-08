@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../l10n/l10n.dart';
 import '../../system/system_channel.dart';
 
 /// Continentes para "Explorar el mundo", en el orden en que se muestran.
@@ -36,8 +37,21 @@ final Map<String, String> _continentOf = {
 /// Continente de un país ("CO" → "Sudamérica"); "Otros" si no se conoce.
 String continentOf(String code) => _continentOf[code.toUpperCase()] ?? 'Otros';
 
-/// Nombres en español que da Android para todos los países conocidos.
-final Map<String, String> androidCountryNames = {};
+/// Nombre del continente en el idioma de la app (el valor de [continents] es el id).
+String continentLabel(String continent) => switch (continent) {
+      'Sudamérica' => l10n.worldContinentSouthAmerica,
+      'Centroamérica y el Caribe' => l10n.worldContinentCentralAmerica,
+      'Norteamérica' => l10n.worldContinentNorthAmerica,
+      'Europa' => l10n.worldContinentEurope,
+      'África' => l10n.worldContinentAfrica,
+      'Asia' => l10n.worldContinentAsia,
+      'Oceanía' => l10n.worldContinentOceania,
+      'Otros' => l10n.worldContinentOther,
+      _ => continent,
+    };
+
+/// Nombres que da Android para todos los países conocidos, por idioma de la app ("es" → "CO" → "Colombia").
+final Map<String, Map<String, String>> androidCountryNames = {};
 
 /// Nombres de países en minúsculas y sin tildes (español e inglés): para quitar
 /// de las etiquetas de las emisoras los que son lugares y no géneros.
@@ -61,18 +75,19 @@ String placeKey(String s) => s
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
-/// Se llama una vez al arrancar: así toda la app muestra los países en español.
+/// Se llama una vez al arrancar: así toda la app muestra los países en su idioma
+/// (se cargan todos los idiomas de la app, por si se cambia en Ajustes).
 Future<void> loadCountryNames() async {
   final codes = _continentOf.keys.toList();
   for (final c in codes) {
     placeWords.add(c.toLowerCase());
   }
   try {
-    androidCountryNames.addAll(await SystemChannel.countryNames(codes));
-    final en = await SystemChannel.countryNames(codes, lang: 'en');
-    placeWords
-      ..addAll(androidCountryNames.values.map(placeKey))
-      ..addAll(en.values.map(placeKey));
+    for (final lang in supportedLanguages) {
+      final names = await SystemChannel.countryNames(codes, lang: lang);
+      androidCountryNames[lang] = names;
+      placeWords.addAll(names.values.map(placeKey));
+    }
   } catch (e) {
     debugPrint('DRRADIO nombres de países: $e');
   }

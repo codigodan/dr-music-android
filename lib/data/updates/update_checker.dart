@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_info.dart';
+import '../../l10n/l10n.dart';
 import '../../system/system_channel.dart';
 
 /// Una versión publicada en GitHub Releases.
@@ -89,18 +90,18 @@ class UpdateChecker {
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
       final res = await req.close().timeout(const Duration(seconds: 15));
       final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 20));
-      if (res.statusCode == 404) return UpdateFailed('Todavía no hay versiones publicadas.');
-      if (res.statusCode != 200) return UpdateFailed('GitHub respondió ${res.statusCode}. Intenta más tarde.');
+      if (res.statusCode == 404) return UpdateFailed(l10n.updateNoReleases);
+      if (res.statusCode != 200) return UpdateFailed(l10n.updateHttpError(res.statusCode));
       await _prefs.setInt(_kLastCheck, DateTime.now().millisecondsSinceEpoch);
       final release = parseRelease(jsonDecode(body) as Map<String, dynamic>);
       debugPrint('DRUPDATE instalada $current, publicada ${release.version}');
       return isNewer(release.version, current) ? UpdateAvailable(release, current) : UpToDate(current);
     } on SocketException {
-      return const UpdateFailed('Sin conexión a internet.');
+      return UpdateFailed(l10n.updateOffline);
     } on TimeoutException {
-      return const UpdateFailed('GitHub no respondió. Intenta más tarde.');
+      return UpdateFailed(l10n.updateTimeout);
     } catch (e) {
-      return UpdateFailed('No se pudo revisar: $e');
+      return UpdateFailed(l10n.updateCheckFailed('$e'));
     } finally {
       http.close();
     }

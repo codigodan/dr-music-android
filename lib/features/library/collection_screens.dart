@@ -4,16 +4,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../data/library/library_filter.dart';
 import '../../data/library/library_repository.dart';
 import '../../data/models/track.dart';
+import '../../l10n/l10n.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/playlist_picker.dart';
-import '../../widgets/track_tile.dart';
 import '../../widgets/radio_actions.dart';
 import 'collection_widgets.dart';
+import 'library_filter_bar.dart';
 
-/// Pantalla de una colección de canciones (me gusta, artista, álbum, género, mix).
-class CollectionScreen extends ConsumerWidget {
+/// Pantalla de una colección de canciones (me gusta, artista, álbum, género, mix), con la barra
+/// "Filtrar en esta lista" (texto, género y orden) bajo la cabecera.
+class CollectionScreen extends ConsumerStatefulWidget {
   const CollectionScreen({
     super.key,
     required this.title,
@@ -42,27 +45,44 @@ class CollectionScreen extends ConsumerWidget {
   final List<Widget>? actions;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CollectionScreen> createState() => _CollectionScreenState();
+}
+
+class _CollectionScreenState extends ConsumerState<CollectionScreen> {
+  var _filter = const LibraryFilter();
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.tracks;
+    final tracks = applyLibraryFilter(ref.read(libraryProvider), all, _filter);
     return Scaffold(
-      appBar: AppBar(actions: actions),
-      body: CustomScrollView(
-        slivers: [
+      appBar: AppBar(actions: widget.actions),
+      body: TrackScrollView(
+        tracks: tracks,
+        sort: _filter.sort,
+        header: [
           SliverToBoxAdapter(
-            child: CollectionHeader(title: title, tracks: tracks, kind: kind, icon: icon, coverColor: coverColor),
+            child: CollectionHeader(
+                title: widget.title, tracks: all, kind: widget.kind, icon: widget.icon, coverColor: widget.coverColor),
           ),
-          if (banner != null) SliverToBoxAdapter(child: banner),
-          if (tracks.isEmpty && empty != null) SliverToBoxAdapter(child: empty),
-          SliverList.builder(
-            itemCount: tracks.length,
-            itemBuilder: (_, i) => TrackTile(
-              track: tracks[i],
-              onTap: () => playCollection(ref, tracks, start: i),
-              onRemove: onRemove == null ? null : () => onRemove!(tracks[i]),
-              removeLabel: removeLabel,
+          if (widget.banner != null) SliverToBoxAdapter(child: widget.banner),
+          if (all.isNotEmpty)
+            SliverToBoxAdapter(
+              child: LibraryFilterBar(
+                filter: _filter,
+                source: all,
+                hint: context.l10n.filtHintHere,
+                onChanged: (f) => setState(() => _filter = f),
+              ),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          if (all.isEmpty && widget.empty != null) SliverToBoxAdapter(child: widget.empty),
+          if (all.isNotEmpty && tracks.isEmpty)
+            SliverToBoxAdapter(
+              child: EmptyMessage(
+                  icon: LucideIcons.searchX, title: context.l10n.filtNoResultsTitle, text: context.l10n.filtNoResultsText),
+            ),
         ],
+        itemBuilder: (_, i) => filteredTrackTile(ref, tracks, i, onRemove: widget.onRemove, removeLabel: widget.removeLabel),
       ),
     );
   }
@@ -82,17 +102,17 @@ class LikedScreen extends ConsumerWidget {
     ref.watch(libraryRevisionProvider);
     final lib = ref.read(libraryProvider);
     return CollectionScreen(
-      title: 'Tus me gusta',
-      kind: 'Lista automática',
+      title: context.l10n.collLiked,
+      kind: context.l10n.collAutoList,
       icon: Icons.favorite_rounded,
       coverColor: likedGradient,
       tracks: lib.likedSongs,
       onRemove: lib.toggleLike,
-      removeLabel: 'Quitar de Tus me gusta',
-      empty: const EmptyMessage(
+      removeLabel: context.l10n.collLikedRemove,
+      empty: EmptyMessage(
         icon: LucideIcons.heart,
-        title: 'Aún no tienes favoritas',
-        text: 'Toca el corazón en una canción, en "Reproduciendo" o en la notificación.',
+        title: context.l10n.collLikedEmptyTitle,
+        text: context.l10n.collLikedEmptyText,
       ),
     );
   }
@@ -107,17 +127,17 @@ class ArtistScreen extends ConsumerWidget {
     ref.watch(libraryRevisionProvider);
     return CollectionScreen(
       title: name,
-      kind: 'Artista',
+      kind: context.l10n.collArtist,
       icon: LucideIcons.mic,
       tracks: ref.read(libraryProvider).songsByArtist(name),
       actions: [
         IconButton(
-          tooltip: 'Iniciar radio',
+          tooltip: context.l10n.collStartRadio,
           icon: const Icon(LucideIcons.radio),
           onPressed: () => startArtistRadio(context, ref, name),
         ),
         IconButton(
-          tooltip: 'Más opciones',
+          tooltip: context.l10n.collMoreOptions,
           icon: const Icon(LucideIcons.ellipsisVertical),
           onPressed: () => showArtistMenu(context, ref, name),
         ),
@@ -135,7 +155,7 @@ class AlbumScreen extends ConsumerWidget {
     ref.watch(libraryRevisionProvider);
     return CollectionScreen(
       title: name,
-      kind: 'Álbum',
+      kind: context.l10n.collAlbum,
       icon: LucideIcons.disc3,
       tracks: ref.read(libraryProvider).songsByAlbum(name),
     );
@@ -152,15 +172,15 @@ class GenreScreen extends ConsumerWidget {
     final lib = ref.read(libraryProvider);
     return CollectionScreen(
       title: name,
-      kind: 'Género',
+      kind: context.l10n.collGenre,
       icon: LucideIcons.tag,
       tracks: lib.songsByGenre(name),
       onRemove: (t) => lib.setGenre(t, null),
-      removeLabel: 'Quitar de este género',
-      empty: const EmptyMessage(
+      removeLabel: context.l10n.collGenreRemove,
+      empty: EmptyMessage(
         icon: LucideIcons.tag,
-        title: 'Sin canciones en este género',
-        text: 'Abre el menú ⋮ de una canción y elige "Género".',
+        title: context.l10n.collGenreEmptyTitle,
+        text: context.l10n.collGenreEmptyText,
       ),
     );
   }
@@ -177,7 +197,7 @@ class MixScreen extends ConsumerWidget {
     if (mix == null) return Scaffold(appBar: AppBar());
     return CollectionScreen(
       title: mix.title,
-      kind: 'Mix · ${mix.subtitle}',
+      kind: context.l10n.collMixKind(mix.subtitle),
       icon: LucideIcons.sparkles,
       tracks: ref.read(libraryProvider).enrichAll(mix.tracks),
     );
@@ -196,13 +216,13 @@ class GroupsScreen extends ConsumerWidget {
     ref.watch(libraryRevisionProvider);
     final lib = ref.read(libraryProvider);
     final (title, icon, emptyText) = switch (kind) {
-      'artistas' => ('Artistas', LucideIcons.mic, 'Aparecen al dar "Me gusta" o descargar canciones.'),
+      'artistas' => (context.l10n.collArtists, LucideIcons.mic, context.l10n.collArtistsEmpty),
       'albumes' => (
-          'Álbumes',
+          context.l10n.collAlbums,
           LucideIcons.disc3,
-          'Se llenan con canciones oficiales de YouTube Music que tengas en Me gusta o descargadas.'
+          context.l10n.collAlbumsEmpty
         ),
-      _ => ('Géneros', LucideIcons.tag, ''),
+      _ => (context.l10n.collGenres, LucideIcons.tag, ''),
     };
     final AsyncValue<List<LibraryGroup>> groups = switch (kind) {
       'artistas' => AsyncData(lib.artists),
@@ -215,10 +235,10 @@ class GroupsScreen extends ConsumerWidget {
         actions: [
           if (kind == 'generos')
             IconButton(
-              tooltip: 'Nuevo género',
+              tooltip: context.l10n.collNewGenre,
               icon: const Icon(LucideIcons.plus),
               onPressed: () async {
-                final name = await promptName(context, title: 'Nuevo género', action: 'Crear');
+                final name = await promptName(context, title: context.l10n.collNewGenre, action: context.l10n.commonCreate);
                 if (name != null && name.isNotEmpty) await lib.createGenre(name);
               },
             ),
@@ -226,7 +246,7 @@ class GroupsScreen extends ConsumerWidget {
       ),
       body: switch (groups) {
         AsyncData(:final value) when value.isEmpty =>
-          EmptyMessage(icon: icon, title: 'Nada por aquí todavía', text: emptyText),
+          EmptyMessage(icon: icon, title: context.l10n.collEmptyTitle, text: emptyText),
         AsyncData(:final value) => ListView.builder(
             padding: const EdgeInsets.only(bottom: 24),
             itemCount: value.length,
