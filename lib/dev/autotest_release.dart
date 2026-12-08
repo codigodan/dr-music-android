@@ -28,6 +28,7 @@ import '../data/radio/radio_browser.dart';
 import '../data/recommendations/recommender.dart';
 import '../data/updates/update_checker.dart';
 import '../data/youtube/youtube_repository.dart';
+import '../data/youtube/ytdlp.dart';
 import '../player/dr_audio_handler.dart';
 import '../system/system_channel.dart';
 
@@ -59,8 +60,20 @@ Future<void> runReleaseTest(
     try {
       await body();
     } catch (e) {
-      check(false, '$name: $e');
+      // El mensaje original de yt-dlp (no el traducido para la app), para saber qué pasó.
+      check(false, '$name: ${e is YtDlpException ? e.message : e}');
     }
+  }
+
+  /// Bloqueo de YouTube a la IP del servidor (GitHub Actions es un centro de datos): no es un
+  /// fallo de la app. Cualquier otro error (p. ej. el "jv" de R8) sigue siendo una falla.
+  bool isIpBlock(Object e) {
+    final m = e is YtDlpException ? e.message : '$e';
+    return m.contains('Sign in to confirm') ||
+        m.contains('not a bot') ||
+        m.contains('HTTP Error 429') ||
+        m.contains('Too Many Requests') ||
+        m.contains("This content isn't available, try again later");
   }
 
   Future<bool> sounds(Duration max) async {
@@ -188,7 +201,14 @@ Future<void> runReleaseTest(
   if (results.isNotEmpty) {
     await step('extraer audio', () async {
       // Lo que hace el reproductor: yt-dlp da el enlace del audio y se piden sus primeros bytes.
-      final (stream, _) = await repo.resolve(results.first.id);
+      final ResolvedStream stream;
+      try {
+        (stream, _) = await repo.resolve(results.first.id);
+      } catch (e) {
+        if (!isIpBlock(e)) rethrow;
+        _log('AVISO extraer audio: YouTube bloqueó la IP de este servidor (${e is YtDlpException ? e.message : e}). No es un fallo de la app.');
+        return;
+      }
       final http = HttpClient();
       try {
         final req = await http.getUrl(Uri.parse(stream.url));

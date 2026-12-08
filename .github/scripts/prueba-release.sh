@@ -17,6 +17,10 @@ sed 's/^.*DRREL //' prueba.log
 grep -E 'DRREL (FALLA|EXCEPCION)' prueba.log | sed 's/^.*DRREL //' | while IFS= read -r l; do
   echo "::error::$l"
 done
+# Bloqueo anti-bot de YouTube a la IP de GitHub: aviso, no falla (lo decide la prueba en la app).
+grep -E 'DRREL AVISO' prueba.log | sed 's/^.*DRREL AVISO //' | while IFS= read -r l; do
+  echo "::warning::$l"
+done
 grep -q 'DRREL FIN' prueba.log || echo "::error::La prueba no terminó (últimas líneas: $(tail -3 prueba.log | sed 's/^.*DRREL //' | tr '
 ' ' '))"
 if ! grep -q 'DRREL FIN fallas=0' prueba.log; then
