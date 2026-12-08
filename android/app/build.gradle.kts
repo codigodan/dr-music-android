@@ -1,8 +1,24 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Llave de firma de release (CN=Código Dan). Nunca va en git:
+// - GitHub Actions: variables de entorno que vienen de los secretos del repositorio.
+// - En el PC: android/key.properties (ignorado por git) con storeFile, storePassword,
+//   keyAlias y keyPassword.
+// Sin ninguna de las dos, el release se firma con la llave de depuración (solo para pruebas).
+val keyProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) FileInputStream(f).use { load(it) }
+}
+fun signingValue(env: String, prop: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: keyProperties.getProperty(prop)
+val releaseStoreFile = signingValue("DRMUSIC_KEYSTORE_PATH", "storeFile")
 
 android {
     namespace = "com.drmusic.free"
@@ -46,11 +62,24 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = signingValue("DRMUSIC_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("DRMUSIC_KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("DRMUSIC_KEY_PASSWORD", "keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseStoreFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
