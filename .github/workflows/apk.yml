@@ -41,6 +41,12 @@ jobs:
             exit 1
           fi
 
+      - name: Novedades de la versión
+        if: github.ref_type == 'tag'
+        run: |
+          test -f ".github/release-notes/v${{ steps.v.outputs.version }}.md" || {
+            echo "::error::Falta .github/release-notes/v${{ steps.v.outputs.version }}.md"; exit 1; }
+
       - name: Llave de firma
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -84,7 +90,10 @@ jobs:
         with:
           draft: true
           name: DR Music Free v${{ steps.v.outputs.version }}
+          body_path: .github/release-notes/v${{ steps.v.outputs.version }}.md
           files: dist/*
+          # Lo crea github-actions[bot] con el GITHUB_TOKEN del flujo (no una cuenta personal).
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Borrar la llave
         if: always()
