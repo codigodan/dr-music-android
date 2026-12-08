@@ -7,7 +7,11 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_info.dart';
 import '../core/default_cover.dart';
+import '../data/updates/update_checker.dart';
+import '../system/system_channel.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../data/library/library_repository.dart';
 import '../data/youtube/youtube_repository.dart';
 import '../player/dr_audio_handler.dart';
@@ -37,6 +41,17 @@ Future<void> runReleaseTest(DrAudioHandler h, YoutubeRepository repo, LibraryRep
   _log('INICIO');
   try {
     check(defaultCoverPath != null, 'carátula por defecto');
+    // Aviso de actualizaciones: repositorio, versión instalada y respuesta real de GitHub.
+    final version = await SystemChannel.appVersion();
+    final checker = UpdateChecker(await SharedPreferences.getInstance());
+    final r = await checker.check();
+    _log('actualizaciones: repo=$githubRepo instalada=$version resultado=${r.runtimeType}'
+        '${r is UpdateFailed ? ' (${r.message})' : ''}');
+    check(githubRepo == 'codigodan/dr-music-android' && r is! UpdateAvailable, 'sin aviso con la $version instalada');
+    if (const String.fromEnvironment('CAP_ONLY') == 'update') {
+      _log('FIN fallas=$fails');
+      return;
+    }
     final v = await repo.ytdlp.version();
     check(v != null && v.isNotEmpty, 'yt-dlp responde (versión $v)');
 

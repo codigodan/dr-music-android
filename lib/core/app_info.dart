@@ -10,9 +10,9 @@ const appAuthor = 'Código Dan';
 const githubOwner = 'codigodan';
 const githubRepoName = 'dr-music-android';
 
-/// Cambia a true en la F5, cuando el repositorio sea público y tenga su primer Release.
-/// Mientras sea false no se buscan actualizaciones ni se muestra el enlace al código.
-const _repoPublished = false;
+/// Repositorio público: la app busca actualizaciones en su último Release
+/// (api.github.com/repos/codigodan/dr-music-android/releases/latest) y muestra el enlace al código.
+const _repoPublished = true;
 
 const String? _githubRepo = _repoPublished ? '$githubOwner/$githubRepoName' : null;
 
