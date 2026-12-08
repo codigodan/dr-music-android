@@ -19,6 +19,7 @@ import '../features/search/youtube_screens.dart';
 import '../features/settings/about_screen.dart';
 import '../features/settings/battery_guide_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/radio/globe_screen.dart';
 import 'shell.dart';
 import 'theme.dart';
 
@@ -82,6 +83,14 @@ final appRouter = GoRouter(
             path: '/radio',
             builder: (_, _) => const RadioScreen(),
             routes: [
+              GoRoute(
+                path: 'globo',
+                builder: (_, s) => GlobeScreen(
+                  focusLat: double.tryParse(s.uri.queryParameters['lat'] ?? ''),
+                  focusLon: double.tryParse(s.uri.queryParameters['lon'] ?? ''),
+                  focusZoom: double.tryParse(s.uri.queryParameters['zoom'] ?? ''),
+                ),
+              ),
               GoRoute(
                 path: 'mundo',
                 builder: (_, _) => const WorldScreen(),

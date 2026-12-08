@@ -15,6 +15,8 @@ class RadioStation {
     this.codec,
     this.bitrate,
     this.clicks = 0,
+    this.lat,
+    this.lon,
   });
 
   final String uuid;
@@ -32,6 +34,10 @@ class RadioStation {
 
   /// Popularidad en Radio Browser (solo para ordenar; no se guarda).
   final int clicks;
+
+  /// Ubicación en grados (solo al venir de internet; para el globo).
+  final double? lat;
+  final double? lon;
 
   /// Nombre corto: muchas emisoras traen frecuencias, siglas y ciudades en el nombre.
   String get shortName {
@@ -105,7 +111,11 @@ class RadioStation {
         codec: j['codec'] as String?,
         bitrate: (j['bitrate'] as num?)?.toInt(),
         clicks: (j['clickcount'] as num?)?.toInt() ?? 0,
+        lat: _deg(j['geo_lat']),
+        lon: _deg(j['geo_long']),
       );
+
+  static double? _deg(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
 
   Map<String, Object?> toRow() => {
         'uuid': uuid,

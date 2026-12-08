@@ -34,6 +34,7 @@ class HomeScreen extends ConsumerWidget {
     final recent = ref.watch(appSettingsProvider.select((s) => s.recentSearches));
     final mixes = ref.watch(mixesProvider).value ?? const <Mix>[];
     final played = ref.watch(recentlyPlayedProvider).value ?? const <Track>[];
+    final name = ref.watch(appSettingsProvider.select((s) => s.userName));
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -48,7 +49,7 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        greeting(),
+                        [greeting(), if (name.isNotEmpty) name].join(', '),
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -.3),
                       ),
                     ),

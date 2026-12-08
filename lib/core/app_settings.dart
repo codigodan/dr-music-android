@@ -14,7 +14,19 @@ class AppSettings {
     required this.recentSearches,
     required this.lyricsEnabled,
     required this.autoplay,
+    this.userName = '',
+    this.welcomeDone = false,
+    this.background = 'cover',
   });
+
+  /// Cómo quiere el usuario que lo saludemos ("Buenas noches, Dan"). Vacío = sin nombre.
+  final String userName;
+
+  /// Ya vio la bienvenida.
+  final bool welcomeDone;
+
+  /// Fondo de "Reproduciendo" (ver lib/core/backgrounds.dart).
+  final String background;
 
   /// Precargar el primer resultado de cada búsqueda.
   final bool prefetchSearch;
@@ -39,6 +51,9 @@ class AppSettings {
     List<String>? recentSearches,
     bool? lyricsEnabled,
     bool? autoplay,
+    String? userName,
+    bool? welcomeDone,
+    String? background,
   }) =>
       AppSettings(
         prefetchSearch: prefetchSearch ?? this.prefetchSearch,
@@ -48,6 +63,9 @@ class AppSettings {
         recentSearches: recentSearches ?? this.recentSearches,
         lyricsEnabled: lyricsEnabled ?? this.lyricsEnabled,
         autoplay: autoplay ?? this.autoplay,
+        userName: userName ?? this.userName,
+        welcomeDone: welcomeDone ?? this.welcomeDone,
+        background: background ?? this.background,
       );
 }
 
@@ -59,6 +77,9 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
   static const _kRecent = 'search.recent';
   static const _kLyrics = 'settings.lyricsEnabled';
   static const kAutoplay = 'settings.autoplay';
+  static const _kName = 'settings.userName';
+  static const kWelcome = 'settings.welcomeDone';
+  static const _kBackground = 'settings.background';
 
   @override
   AppSettings build() {
@@ -71,7 +92,27 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
       recentSearches: p.getStringList(_kRecent) ?? const [],
       lyricsEnabled: p.getBool(_kLyrics) ?? true,
       autoplay: p.getBool(kAutoplay) ?? true,
+      userName: p.getString(_kName) ?? '',
+      welcomeDone: p.getBool(kWelcome) ?? false,
+      background: p.getString(_kBackground) ?? 'cover',
     );
+  }
+
+  void setUserName(String v) {
+    final name = v.trim();
+    ref.read(prefsProvider).setString(_kName, name);
+    state = state.copyWith(userName: name);
+  }
+
+  void finishWelcome(String name) {
+    setUserName(name);
+    ref.read(prefsProvider).setBool(kWelcome, true);
+    state = state.copyWith(welcomeDone: true);
+  }
+
+  void setBackground(String v) {
+    ref.read(prefsProvider).setString(_kBackground, v);
+    state = state.copyWith(background: v);
   }
 
   void setPrefetchSearch(bool v) {

@@ -23,7 +23,7 @@ anuncios.
 En este orden:
 
 1. **Repositorio público en GitHub** en la organización
-   [codigodan](https://github.com/codigodan) (`codigodan/dr-music-free-android`), con el código,
+   [codigodan](https://github.com/codigodan) (`codigodan/dr-music-android`), con el código,
    el README y la licencia GPL-3.0. Autor de los commits: "Código Dan"
    <codigodan@users.noreply.github.com>. La app ya apunta ahí para buscar actualizaciones.
 2. **GitHub Actions** que compila y firma el APK de release. El certificado de la llave de firma

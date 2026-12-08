@@ -100,6 +100,26 @@ class RadioBrowser {
     return good.take(count).toList();
   }
 
+  /// Las [limit] emisoras más escuchadas que dicen dónde están (para el globo), como
+  /// JSON con solo los campos que usa la app.
+  Future<List<Map<String, Object?>>> withGeo({int limit = 5000}) async {
+    final data = await _get('/json/stations/search', {
+      'has_geo_info': 'true',
+      'hidebroken': 'true',
+      'order': 'clickcount',
+      'reverse': 'true',
+      'limit': '$limit',
+    });
+    const keep = [
+      'stationuuid', 'name', 'url', 'url_resolved', 'favicon', 'country', 'countrycode', 'state', 'tags', //
+      'codec', 'bitrate', 'clickcount', 'geo_lat', 'geo_long',
+    ];
+    return [
+      for (final j in (data as List).cast<Map<String, dynamic>>())
+        if ((j['url_resolved'] ?? j['url'] ?? '').toString().isNotEmpty) {for (final k in keep) k: j[k]},
+    ];
+  }
+
   /// Por nombre o género a la vez (lo que escriba el usuario).
   Future<List<RadioStation>> search(String text, {String? countryCode}) async {
     final results = await Future.wait([

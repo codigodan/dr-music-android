@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../../core/app_settings.dart';
+import '../../core/backgrounds.dart';
 import '../../core/format.dart';
 import '../../data/models/track.dart';
 import '../../player/player_providers.dart';
@@ -31,19 +33,8 @@ class NowPlayingScreen extends ConsumerWidget {
     return Scaffold(
       body: Stack(
         children: [
-          // Halo con el acento, como los fondos radiales del escritorio.
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0, -.55),
-                  radius: 1.1,
-                  colors: [Color(0x4722A6F2), Color(0x147C3AED), AppColors.bg],
-                  stops: [0, .45, 1],
-                ),
-              ),
-            ),
-          ),
+          // Halo radial: colores de la carátula o el fondo elegido en Ajustes.
+          Positioned.fill(child: NowPlayingBackdrop(trackId: track?.id)),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -465,6 +456,34 @@ class _StationInfo extends ConsumerWidget {
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: AppColors.textFaint, fontSize: 12, height: 1.4),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fondo de "Reproduciendo": cambia suave de una canción a otra.
+class NowPlayingBackdrop extends ConsumerWidget {
+  const NowPlayingBackdrop({super.key, required this.trackId});
+  final String? trackId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final choice = NowPlayingBackground.byId(ref.watch(appSettingsProvider.select((s) => s.background)));
+    final id = trackId;
+    final colors = choice.colors ??
+        (id == null
+            ? NowPlayingBackground.fallback
+            : ref.watch(coverColorsProvider(id)).value ?? NowPlayingBackground.fallback);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0, -.55),
+          radius: 1.1,
+          colors: colors,
+          stops: const [0, .45, 1],
         ),
       ),
     );

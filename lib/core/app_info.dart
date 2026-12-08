@@ -8,7 +8,7 @@ const appAuthor = 'Código Dan';
 
 /// Repositorio público en la organización de GitHub "codigodan" (github.com/codigodan).
 const githubOwner = 'codigodan';
-const githubRepoName = 'dr-music-free-android';
+const githubRepoName = 'dr-music-android';
 
 /// Cambia a true en la F5, cuando el repositorio sea público y tenga su primer Release.
 /// Mientras sea false no se buscan actualizaciones ni se muestra el enlace al código.

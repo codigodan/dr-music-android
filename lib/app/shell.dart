@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_settings.dart';
 import '../player/player_providers.dart';
 import '../features/settings/update_dialog.dart';
+import '../features/welcome/welcome_screen.dart';
 import '../widgets/legal_notice.dart';
 import '../widgets/mini_player.dart';
 import 'theme.dart';
@@ -41,7 +42,10 @@ class _AppShellState extends ConsumerState<AppShell> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Primera vez: bienvenida, luego el aviso legal; después, una vez al día, actualizaciones.
+      if (!ref.read(appSettingsProvider).welcomeDone) await showWelcome(context);
+      if (!mounted) return;
       if (!ref.read(appSettingsProvider).legalAccepted) {
         showLegalDialog(context, ref.read(appSettingsProvider.notifier).acceptLegal);
       } else {

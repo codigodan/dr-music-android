@@ -28,6 +28,7 @@ import 'dev/autotest_f2.dart';
 import 'dev/autotest_f3.dart';
 import 'dev/autotest_f4.dart';
 import 'dev/autotest_extras.dart';
+import 'dev/autotest_f5.dart';
 import 'dev/autotest_reco.dart';
 import 'dev/diag_download.dart';
 import 'dev/diag_listing.dart';
@@ -52,10 +53,11 @@ Future<void> main() async {
     for (final k in ['settings.legalAccepted', 'settings.batteryPromptShown']) k: prefs.getBool(k) ?? false,
   };
   final savedRecent = prefs.getStringList('search.recent');
-  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled) {
+  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled || f5TestEnabled) {
     // La prueba automática no debe abrir los diálogos de primera vez.
     await prefs.setBool('settings.legalAccepted', true);
     await prefs.setBool('settings.batteryPromptShown', true);
+    await prefs.setBool('settings.welcomeDone', true);
   }
   final repo = YoutubeRepository(YtDlp(), prefs);
   await repo.init();
@@ -143,6 +145,8 @@ Future<void> main() async {
         await prefs.setBool(e.key, e.value);
       }
     }));
+  } else if (f5TestEnabled) {
+    unawaited(runF5Test(handler, repo));
   } else if (extrasTestEnabled) {
     unawaited(runExtrasTest(handler, repo, library, radio, lyrics, prefs));
   } else if (recoTestEnabled) {

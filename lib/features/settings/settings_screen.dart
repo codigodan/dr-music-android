@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../data/backup/backup_service.dart';
 import '../../system/files_channel.dart';
 import '../../core/app_settings.dart';
+import '../../core/backgrounds.dart';
 import '../../data/youtube/youtube_repository.dart';
 import '../../player/player_providers.dart';
 
@@ -71,6 +72,8 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.lyricsEnabled,
             onChanged: ref.read(appSettingsProvider.notifier).setLyricsEnabled,
           ),
+          const _Header('Personalización'),
+          const _PersonalTiles(),
           const _Header('Copia de seguridad'),
           const _BackupTiles(),
           const _Header('Información'),
@@ -277,4 +280,136 @@ class _BackupTilesState extends ConsumerState<_BackupTiles> {
           ),
         ],
       );
+}
+
+/// Nombre para el saludo y fondo de "Reproduciendo".
+class _PersonalTiles extends ConsumerWidget {
+  const _PersonalTiles();
+
+  Future<void> _editName(BuildContext context, WidgetRef ref) async {
+    final c = TextEditingController(text: ref.read(appSettingsProvider).userName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tu nombre'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          maxLength: 24,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Cómo quieres que te saludemos', counterText: ''),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (name != null) ref.read(appSettingsProvider.notifier).setUserName(name);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(appSettingsProvider);
+    final bg = NowPlayingBackground.byId(s.background);
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(LucideIcons.userRound),
+          title: const Text('Tu nombre'),
+          subtitle: Text(s.userName.isEmpty ? 'Sin nombre: el saludo es solo "Buenas tardes"' : s.userName),
+          onTap: () => _editName(context, ref),
+        ),
+        ListTile(
+          leading: const Icon(LucideIcons.palette),
+          title: const Text('Fondo de Reproduciendo'),
+          subtitle: Text(bg.label),
+          onTap: () => showBackgroundPicker(context),
+        ),
+      ],
+    );
+  }
+}
+
+/// Elegir el fondo de "Reproduciendo".
+Future<void> showBackgroundPicker(BuildContext context) =>
+    showModalBottomSheet<void>(context: context, builder: (_) => const _BackgroundSheet());
+
+class _BackgroundSheet extends ConsumerWidget {
+  const _BackgroundSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(appSettingsProvider.select((s) => s.background));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 8, 4, 14),
+              child: Text('Fondo de Reproduciendo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+            Wrap(
+              spacing: 12,
+              runSpacing: 14,
+              children: [
+                for (final b in NowPlayingBackground.all)
+                  _BackgroundChoice(
+                    background: b,
+                    selected: b.id == current,
+                    onTap: () => ref.read(appSettingsProvider.notifier).setBackground(b.id),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BackgroundChoice extends StatelessWidget {
+  const _BackgroundChoice({required this.background, required this.selected, required this.onTap});
+  final NowPlayingBackground background;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = background.colors;
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 100,
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: 120,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: selected ? AppColors.accent : AppColors.border, width: selected ? 2.5 : 1),
+                gradient: colors == null
+                    // "Colores de la carátula": una muestra con varios tonos.
+                    ? const SweepGradient(colors: [Color(0xFF7C3AED), Color(0xFFF97316), Color(0xFF10B981), Color(0xFF22A6F2), Color(0xFF7C3AED)])
+                    : RadialGradient(center: const Alignment(0, -.6), radius: 1.2, colors: colors, stops: const [0, .45, 1]),
+              ),
+              child: colors == null
+                  ? const Center(child: Icon(LucideIcons.image, color: Colors.white, size: 28))
+                  : null,
+            ),
+            const SizedBox(height: 6),
+            Text(background.label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(fontSize: 12.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+          ],
+        ),
+      ),
+    );
+  }
 }

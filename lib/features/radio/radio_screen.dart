@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import '../../data/models/track.dart';
 import '../../data/radio/radio_station.dart';
 import '../../player/player_providers.dart';
 import '../../widgets/artwork.dart';
+import 'globe_screen.dart';
 import 'world_screen.dart';
 
 /// Género rápido: texto en pantalla y etiquetas de Radio Browser.
@@ -163,6 +165,13 @@ class _RadioScreenState extends ConsumerState<RadioScreen> {
           ),
           SliverToBoxAdapter(child: _genreRow(_latinGenres)),
           SliverToBoxAdapter(child: _genreRow(_worldGenres, icon: LucideIcons.globe)),
+          if (!searching)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: GlobeBanner(onTap: () => context.push('/radio/globo')),
+              ),
+            ),
           if (!searching)
             const SliverToBoxAdapter(
               child: Padding(
