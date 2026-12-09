@@ -13,7 +13,7 @@ En este orden:
 2. **GitHub Actions** que compila y firma el APK de release. El certificado de la llave de firma
    lleva solo "Código Dan" (CN=Código Dan, sin datos personales); la llave y sus contraseñas van
    en los secretos del repositorio, nunca en el código.
-3. **Primer Release** con el APK `DR-Music-Free-vX.Y.Z.apk` y sus novedades. La app ya revisa
+3. **Primer Release** con el APK `DR-Music-Free.apk` y sus novedades. La app ya revisa
    GitHub Releases una vez al día y avisa "Hay una nueva versión".
 4. **Página web en Cloudflare Pages** (gratis, dominio `.pages.dev`, sin anuncios): colores de la
    app, capturas, video o GIF del karaoke, lista de funciones, botón grande "Descargar APK" a la

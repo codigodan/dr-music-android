@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../core/app_settings.dart';
 import '../player/player_providers.dart';
@@ -73,6 +74,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.dispose();
   }
 
+  /// Android 13+: sin este permiso no se ve la notificación de reproducción (controles en la
+  /// barra y en la pantalla de bloqueo). Se pide la primera vez que suena algo.
+  Future<void> _onFirstPlay() async {
+    if (await Permission.notification.isDenied) await Permission.notification.request();
+    await _maybeOfferBatteryGuide();
+  }
+
   /// La primera vez que suena algo en un Xiaomi sin ajustar, se ofrece la guía.
   Future<void> _maybeOfferBatteryGuide() async {
     final settings = ref.read(appSettingsProvider);
@@ -122,7 +130,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     ref.listen(mediaItemProvider, (prev, next) {
-      if (prev?.value == null && next.value != null) _maybeOfferBatteryGuide();
+      if (prev?.value == null && next.value != null) _onFirstPlay();
     });
     final shell = widget.shell;
     return Scaffold(

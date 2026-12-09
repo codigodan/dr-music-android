@@ -391,6 +391,9 @@ class _Actions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // La canción que suena puede venir de una búsqueda sin saber si ya está descargada.
+    ref.watch(libraryRevisionProvider);
+    final track = ref.read(libraryProvider).enrich(this.track);
     final task = ref.watch(
       downloadManagerProvider.select((m) {
         final x = m.task(track.id);
@@ -429,7 +432,8 @@ class _Actions extends ConsumerWidget {
     );
     return Row(
       children: [
-        action(icon, label, color, () {
+        // "Descargar" solo para canciones de YouTube (las del celular ya están guardadas).
+        if (track.isYoutube) action(icon, label, color, () {
           if (track.isDownloaded || (task != null && task.$1 != DownloadStatus.failed)) {
             context.go('/biblioteca/descargas');
             Navigator.of(context).maybePop();

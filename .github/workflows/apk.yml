@@ -79,10 +79,21 @@ jobs:
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee firma.txt
           grep -q "CN=Código Dan" firma.txt || { echo "::error::El APK no está firmado con la llave de Código Dan"; exit 1; }
 
+      # En la v1.0.2 R8 borró estos íconos (solo se nombran desde Dart) y no salía la notificación
+      # de reproducción. Los conserva android/app/src/main/res/raw/keep.xml.
+      - name: Verificar los íconos de la notificación
+        run: |
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT2" dump resources build/app/outputs/flutter-apk/app-release.apk > recursos.txt
+          for r in ic_stat_music ic_heart ic_heart_filled ic_stat_download; do
+            grep -qE "drawable/$r\$" recursos.txt || { echo "::error::Falta drawable/$r en el APK (notificación)"; exit 1; }
+          done
+          echo "Íconos de la notificación presentes"
+
       - name: Nombre final y suma SHA-256
         run: |
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/DR-Music-Free-v${{ steps.v.outputs.version }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/DR-Music-Free.apk"  # nombre fijo: releases/latest/download/DR-Music-Free.apk
           cd dist && sha256sum ./*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4

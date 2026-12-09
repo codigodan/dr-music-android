@@ -15,7 +15,7 @@ Free, ad-free and open source.
 
 <a href="https://github.com/codigodan/dr-music-android/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Download%20APK-latest%20version-1B6FB5?style=for-the-badge&logo=android&logoColor=white" alt="⬇️ Download APK" height="56"></a>
 
-<sub>File <code>DR-Music-Free-vX.Y.Z.apk</code> · Not on Play Store · Free forever</sub>
+<sub>File <code>DR-Music-Free.apk</code> · Not on Play Store · Free forever</sub>
 
 </div>
 
@@ -66,7 +66,7 @@ Free, ad-free and open source.
 ## 📥 Install in 3 steps
 
 1. **Download** the APK with the [⬇️ Download APK](https://github.com/codigodan/dr-music-android/releases/latest) button
-   (on that page, tap `DR-Music-Free-vX.Y.Z.apk`).
+   (on that page, tap `DR-Music-Free.apk`).
 2. **Open it** from the download notification or the *Files* app. If Android asks, allow
    **"Install unknown apps"** for your browser or *Files*.
 3. **Tap "Install"** and open DR Music. To update, install the new version over it:
