@@ -4,7 +4,7 @@
 
 # DR Music Free
 
-**Tu música de YouTube, tu música del celular y la radio del mundo, en una sola app.**
+**Musica y radio del mundo, en una sola app.**
 Gratis, sin anuncios y de código abierto.
 
 **Español** · [English](README.en.md)
