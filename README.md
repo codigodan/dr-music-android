@@ -4,7 +4,7 @@
 
 # DR Music Free
 
-**Musica y radio del mundo, en una sola app.**
+**Música y radio del mundo, en una sola app.**
 Gratis, sin anuncios y de código abierto.
 
 **Español** · [English](README.en.md)
@@ -50,7 +50,7 @@ Gratis, sin anuncios y de código abierto.
 
 ## ✨ Funciones
 
-- 🔎 **Busca y escucha Musica** sin anuncios: canciones, artistas, listas y álbumes, con scroll infinito.
+- 🔎 **Busca y escucha música** sin anuncios: canciones, artistas, listas y álbumes, con scroll infinito.
 - 🌙 **Sigue sonando con la pantalla apagada**, con controles en la notificación y en la pantalla de bloqueo.
 - ⬇️ **Descarga en M4A** (AAC, compatible con carros y reproductores viejos) con título, artista y carátula.
 - 📂 **Tu música del celular** junto a la de YouTube, con carátulas y géneros que se buscan solos.

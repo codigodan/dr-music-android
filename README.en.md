@@ -4,7 +4,7 @@
 
 # DR Music Free
 
-**Your YouTube music, the music on your phone and radio from around the world, in one app.**
+**Music and world radio, in one app.**
 Free, ad-free and open source.
 
 [Español](README.md) · **English**
@@ -50,7 +50,7 @@ Free, ad-free and open source.
 
 ## ✨ Features
 
-- 🔎 **Search and play YouTube** with no ads: songs, artists, playlists and albums, with infinite scroll.
+- 🔎 **Search and listen to music** without ads: songs, artists, playlists and albums, with infinite scroll.
 - 🌙 **Keeps playing with the screen off**, with controls in the notification and on the lock screen.
 - ⬇️ **Downloads as M4A** (AAC, works in cars and older players) with title, artist and cover art.
 - 📂 **The music on your phone** next to YouTube, with cover art and genres found automatically.
