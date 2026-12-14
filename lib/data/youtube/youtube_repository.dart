@@ -336,14 +336,23 @@ class YoutubeRepository {
     }
   }
 
-  /// Precarga [id] en segundo plano (sin errores visibles).
-  void prefetch(String id) {
+  /// Precarga [id] en segundo plano (sin errores visibles). El futuro termina cuando acaba
+  /// la precarga (o ya estaba lista), salga bien o no.
+  Future<void> prefetch(String id) {
     final cached = _cache[id];
-    if ((cached != null && cached.isFresh) || _inflight.containsKey(id)) return;
-    _start(id, background: true).then<void>(
+    if (cached != null && cached.isFresh) return Future.value();
+    final running = _inflight[id];
+    if (running != null) return running.then<void>((_) {}, onError: (Object _) {});
+    return _start(id, background: true).then<void>(
       (_) => _prefetched.add(id),
       onError: (Object _) {}, // falló o se canceló: no importa, es solo una precarga
     );
+  }
+
+  /// El enlace guardado de [id] si todavía sirve (sin pedir nada a yt-dlp).
+  ResolvedStream? cachedStream(String id) {
+    final s = _cache[id];
+    return s != null && s.isFresh ? s : null;
   }
 
   /// Olvida el enlace de [id] (por ejemplo, si YouTube respondió 403).

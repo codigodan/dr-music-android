@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/library/library_repository.dart';
 import '../data/youtube/youtube_repository.dart';
 import '../player/dr_audio_handler.dart';
 
@@ -28,8 +29,9 @@ Future<StartTiming?> _waitStart(DrAudioHandler h, int before) async {
 String _fmt(StartTiming? t) =>
     t == null ? 'NO SONÓ en 90 s' : '${t.elapsed.inMilliseconds} ms (${t.source.label}) "${t.track.title}"';
 
-Future<void> runMedirTest(DrAudioHandler h, YoutubeRepository repo) async {
-  h.recordHistory = false;
+Future<void> runMedirTest(DrAudioHandler h, YoutubeRepository repo, LibraryRepository lib) async {
+  // Copia ".prueba": su base de datos es aparte. Se comprueba que cada cambio quede en el historial una sola vez.
+  await lib.clearHistory();
   _log('INICIO');
   final sw = Stopwatch()..start();
   await repo.autoUpdate();
@@ -70,6 +72,13 @@ Future<void> runMedirTest(DrAudioHandler h, YoutubeRepository repo) async {
     await h.skipToNext();
     _log('siguiente $i: ${_fmt(await _waitStart(h, n))}');
   }
+  await _wait(1500);
+  final hist = await lib.history();
+  _log('HISTORIAL ${hist.length} registros (se esperan 8: 1 arranque + 5 pasos + 2 saltos terminados): '
+      '${hist.reversed.map((r) => '${r.listened.inSeconds}s${r.counted ? '*' : ''}').join(' ')}');
+  final ids = hist.map((r) => r.track.id).toList();
+  _log('HISTORIAL sin repetidos: ${ids.toSet().length == ids.length}');
+  await lib.clearHistory();
   await h.pause();
   _log('FIN');
 }

@@ -121,6 +121,15 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   /// aún no empezó los resuelve _loadAndPlay o _playStation: aquí se ignoran para no atenderlos dos veces.
   int _startedToken = -1;
 
+  /// Canción ya añadida al reproductor como "siguiente" (posición 1 de su lista): al terminar la
+  /// actual, ExoPlayer pasa a ella sin volver a abrir la fuente (sin hueco entre canciones).
+  Track? _prepared;
+  bool _syncingPrepared = false;
+  bool _syncAgain = false;
+
+  /// El usuario pidió "siguiente" y se resolverá con la ya preparada.
+  bool _userSkip = false;
+
   /// Código con el que just_audio avisa "Connection aborted" al reemplazar una fuente.
   static const _abortCode = 10000000;
   bool _wantPlay = false;
@@ -146,10 +155,13 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     _setVolume(1);
     if (after == null && !endOfTrack) {
       sleepTimer.add(null);
+      unawaited(_syncPrepared());
       return;
     }
     sleepTimer.add(SleepTimer(endsAt: after == null ? null : DateTime.now().add(after), endOfTrack: endOfTrack));
     _sleepTick = Timer.periodic(const Duration(milliseconds: 400), (_) => _sleepStep());
+    // "Al terminar la canción": no debe pasar sola a la siguiente.
+    unawaited(_syncPrepared());
   }
 
   /// Cuánto falta para que se pause (null si aún no se sabe, p. ej. preparando la canción).
@@ -215,6 +227,10 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     // dentro del evento y salen por errorStream.
     _player.playbackEventStream.listen((_) => _broadcast(), onError: (Object e, StackTrace st) {});
     _player.errorStream.listen(_onPlaybackError);
+    // La siguiente ya estaba en la lista del reproductor y la actual terminó (o se pidió "siguiente").
+    _player.currentIndexStream.listen((i) {
+      if (i == 1) _onAdvanced();
+    });
     _player.playingStream.listen((_) => _broadcast());
     _player.processingStateStream.listen((s) {
       if (s == ProcessingState.completed) _onCompleted();
@@ -431,6 +447,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     if (index < _autoFrom) _autoFrom--;
     _publishQueue();
     _broadcast();
+    _prefetchUpcoming();
   }
 
   @override
@@ -452,7 +469,21 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       return _playStation((_stationIndex + 1) % _stations.length);
     }
     final next = _nextIndex(userSkip: true);
-    if (next != null) await _playIndex(next);
+    if (next == null) return;
+    final p = _prepared;
+    if (p != null && next < _tracks.length && _tracks[next].id == p.id && _player.hasNext) {
+      // Ya está en la lista del reproductor: se pasa a ella sin volver a abrir la fuente.
+      _userSkip = true;
+      // La carga de la siguiente ocurre dentro de seekToNext: esa espera es lo que tarda en sonar.
+      final sw = Stopwatch()..start();
+      await _player.seekToNext();
+      final now = current;
+      if (now != null && _wantPlay && now.id == p.id) {
+        startTimings.add([StartTiming(now, sw.elapsed, StreamSource.prefetchDone, DateTime.now()), ...startTimings.value].take(12).toList());
+      }
+      return;
+    }
+    await _playIndex(next);
   }
 
   @override
@@ -506,15 +537,10 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     _index = i;
     _retried = false;
     _engineRetried = false;
+    _prepared = null; // la fuente nueva reemplaza la lista del reproductor
+    _userSkip = false;
     final t = _tracks[i] = _library.enrich(_tracks[i]);
-    // Carátula del archivo (música del celular) para la notificación y la pantalla de bloqueo.
-    if (t.isLocal && t.artUri == null) {
-      unawaited(coverFinder.coverFor(t).then((art) {
-        if (art == null || token != _loadToken || _index != i || _tracks[i].id != t.id) return;
-        _tracks[i] = _tracks[i].copyWith(artUri: art);
-        mediaItem.add(_mediaItemOf(_tracks[i]).copyWith(duration: mediaItem.value?.duration));
-      }));
-    }
+    _loadLocalCover(t, i, token);
     final sw = Stopwatch()..start();
     _wantPlay = true;
     mediaItem.add(_mediaItemOf(t));
@@ -522,6 +548,16 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     _broadcast();
     unawaited(_player.pause());
     await _loadAndPlay(t, token, sw);
+  }
+
+  /// Carátula del archivo (música del celular) para la notificación y la pantalla de bloqueo.
+  void _loadLocalCover(Track t, int i, int token) {
+    if (!t.isLocal || t.artUri != null) return;
+    unawaited(coverFinder.coverFor(t).then((art) {
+      if (art == null || token != _loadToken || _index != i || _tracks[i].id != t.id) return;
+      _tracks[i] = _tracks[i].copyWith(artUri: art);
+      mediaItem.add(_mediaItemOf(_tracks[i]).copyWith(duration: mediaItem.value?.duration));
+    }));
   }
 
   Future<void> _loadAndPlay(Track t, int token, Stopwatch sw, {Duration? startAt}) async {
@@ -616,6 +652,18 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     _maybeExtend();
   }
 
+  /// Tiempo hasta que el reproductor está "listo" tras pasar a la siguiente preparada: casi 0 si ya
+  /// estaba cargada (paso automático); lo que tarde en cargar si se pidió "siguiente" a media canción.
+  Future<void> _measureAdvance(Track t, int token, Stopwatch sw) async {
+    try {
+      await _player.processingStateStream.firstWhere((s) => s == ProcessingState.ready).timeout(const Duration(seconds: 60));
+    } catch (_) {
+      return;
+    }
+    if (token != _loadToken) return;
+    startTimings.add([StartTiming(t, sw.elapsed, StreamSource.prefetchDone, DateTime.now()), ...startTimings.value].take(12).toList());
+  }
+
   /// Guarda en el historial la canción que estaba sonando.
   void _endSession(String reason) {
     final t = _sessionTrack;
@@ -656,6 +704,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     if (i < 0 || i >= _stations.length) return;
     _endSession('skipped');
     final token = ++_loadToken;
+    _prepared = null;
     // Las canciones salen de la cola: la radio no tiene "a continuación".
     _tracks = [];
     _original = [];
@@ -780,12 +829,118 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       }
       // Las descargadas y las del celular no necesitan yt-dlp.
       if (j != _index && _tracks[j].isYoutube && _library.localUri(_tracks[j].id) == null) {
-        _repo.prefetch(_tracks[j].id);
+        unawaited(_repo.prefetch(_tracks[j].id).whenComplete(_syncPrepared));
       }
+    }
+    unawaited(_syncPrepared());
+  }
+
+  // ---------------------------------------------------------------- siguiente preparada
+
+  /// Fuente de audio de [t] si se puede añadir ya (descargada, del celular o con enlace guardado).
+  AudioSource? _sourceFor(Track t) {
+    final local = _library.localUri(t.id);
+    if (local != null) return AudioSource.uri(Uri.parse(local));
+    if (!t.isYoutube) return null;
+    final s = _repo.cachedStream(t.id);
+    return s == null ? null : AudioSource.uri(Uri.parse(s.url), headers: s.headers);
+  }
+
+  /// La canción que debe estar preparada ahora, o null si no corresponde (radio, repetir una,
+  /// "al terminar la canción", sin siguiente o sin enlace listo).
+  Track? _wantedPrepared() {
+    if (isRadio || _index < 0 || _index >= _tracks.length) return null;
+    if (_startedToken != _loadToken || preparing.value != null) return null;
+    final ps = _player.processingState;
+    if (ps == ProcessingState.idle || ps == ProcessingState.completed) return null;
+    if (playbackState.value.repeatMode == AudioServiceRepeatMode.one) return null;
+    if (sleepTimer.value?.endOfTrack == true) return null;
+    final n = _nextIndex();
+    if (n == null || n == _index) return null;
+    final t = _tracks[n];
+    return _sourceFor(t) == null ? null : t;
+  }
+
+  /// Deja en la lista del reproductor exactamente [actual, siguiente]: quita las ya tocadas, y
+  /// añade, cambia o quita la siguiente según la cola. Una sola a la vez.
+  Future<void> _syncPrepared() async {
+    if (_syncingPrepared) {
+      _syncAgain = true;
+      return;
+    }
+    _syncingPrepared = true;
+    try {
+      do {
+        _syncAgain = false;
+        final token = _loadToken;
+        while ((_player.currentIndex ?? 0) > 0 && _player.sequence.length > 1) {
+          await _player.removeAudioSourceAt(0);
+        }
+        final want = _wantedPrepared();
+        final inPlayer = _player.sequence.length > 1;
+        if (inPlayer && want != null && _prepared?.id == want.id) continue;
+        if (inPlayer) await _player.removeAudioSourceAt(1);
+        _prepared = null;
+        if (want == null || token != _loadToken) continue;
+        final src = _sourceFor(want);
+        if (src == null) continue;
+        await _player.addAudioSource(src);
+        // Si mientras tanto se cargó otra canción, esa lista ya no es la de ahora.
+        if (token == _loadToken) _prepared = want;
+      } while (_syncAgain);
+    } catch (e) {
+      _prepared = null;
+      debugPrint('DRTIME no se pudo preparar la siguiente: $e');
+    } finally {
+      _syncingPrepared = false;
     }
   }
 
+  /// El reproductor pasó solo a la siguiente (terminó la actual) o por "siguiente": se actualiza
+  /// todo lo que hace _playIndex, sin volver a cargar nada.
+  void _onAdvanced() {
+    final p = _prepared;
+    if (p == null || isRadio) return;
+    _prepared = null;
+    final userSkip = _userSkip;
+    _userSkip = false;
+    var j = _nextIndex(userSkip: userSkip) ?? -1;
+    if (j < 0 || j >= _tracks.length || _tracks[j].id != p.id) j = _tracks.indexWhere((x) => x.id == p.id);
+    if (j < 0) {
+      // La quitaron de la cola justo antes de sonar: se vuelve a poner para que la cola coincida con lo que suena.
+      j = _index + 1;
+      _tracks.insert(j, p);
+      _original.add(p);
+      if (_autoFrom > _index) _autoFrom++;
+      _publishQueue();
+    }
+    _endSession(userSkip ? 'skipped' : 'ended');
+    final token = ++_loadToken;
+    _startedToken = token;
+    _index = j;
+    _retried = false;
+    _engineRetried = false;
+    final t = _tracks[j] = _library.enrich(_tracks[j]);
+    _loadLocalCover(t, j, token);
+    if (userSkip) {
+      _wantPlay = true;
+      unawaited(_player.play());
+    }
+    mediaItem.add(_mediaItemOf(t).copyWith(duration: _player.duration ?? t.duration));
+    _sessionTrack = t;
+    _sessionStart = DateTime.now();
+    _sessionMax = Duration.zero;
+    _sessionOffline = _library.localUri(t.id) != null;
+    // El paso automático ya estaba cargado (~0 ms); el de "siguiente" lo cronometra skipToNext.
+    if (_wantPlay && !userSkip) unawaited(_measureAdvance(t, token, Stopwatch()..start()));
+    if (_diag) debugPrint('DRTIME cambio con la siguiente ya preparada');
+    _broadcast();
+    _prefetchUpcoming(); // también quita de la lista la que acaba de terminar y prepara la próxima
+    _maybeExtend();
+  }
+
   void _onCompleted() {
+    _prepared = null;
     if (isRadio) {
       // Una emisora no "termina": se cortó la transmisión. Se reconecta una vez.
       _reconnectRadio();
@@ -852,6 +1007,21 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     if (e is PlayerException && e.code == _abortCode) return;
     // Solo errores de una fuente que ya sonó (los de una carga en curso los resuelve quien la carga).
     if (_startedToken != _loadToken) return;
+    final pending = _prepared;
+    _prepared = null; // tras un error la lista se vuelve a armar
+    if (pending != null && !isRadio) {
+      final d = _player.duration;
+      if (d != null && _player.position >= d - const Duration(seconds: 10)) {
+        // Casi al final: falló la siguiente (enlace caducado o sin red). Se pasa a ella como siempre,
+        // con un enlace nuevo, en vez de repetir la actual.
+        _repo.invalidate(pending.id);
+        final n = _nextIndex();
+        if (n != null && n != _index) {
+          unawaited(_playIndex(n));
+          return;
+        }
+      }
+    }
     if (isRadio) {
       debugPrint('DRRADIO error durante la reproducción: $e');
       _reconnectRadio();
@@ -936,6 +1106,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    _prepared = null;
     _endSession('closed');
     _wantPlay = false;
     _loadToken++;
