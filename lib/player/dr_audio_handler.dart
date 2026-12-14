@@ -17,6 +17,9 @@ import '../data/youtube/youtube_repository.dart';
 import '../l10n/l10n.dart';
 import 'queue_utils.dart';
 
+/// Solo en las pruebas de diagnóstico (--dart-define=DIAG=…): activa los registros de rendimiento.
+const _diag = String.fromEnvironment('DIAG') != '';
+
 /// Canción que se está preparando (resolviendo su enlace con yt-dlp).
 class Preparing {
   Preparing(this.track, this.since, {this.updatingEngine = false});
@@ -113,6 +116,13 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   List<Track> _original = []; // orden antes de mezclar
   int _index = -1;
   int _loadToken = 0;
+
+  /// Carga (_loadToken) cuya fuente de audio ya empezó a sonar. Los errores de una carga que
+  /// aún no empezó los resuelve _loadAndPlay o _playStation: aquí se ignoran para no atenderlos dos veces.
+  int _startedToken = -1;
+
+  /// Código con el que just_audio avisa "Connection aborted" al reemplazar una fuente.
+  static const _abortCode = 10000000;
   bool _wantPlay = false;
   bool _retried = false;
 
@@ -201,10 +211,10 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   Track? get current => _index >= 0 && _index < _tracks.length ? _tracks[_index] : null;
 
   void _init() {
-    _player.playbackEventStream.listen(
-      (_) => _broadcast(),
-      onError: (Object e, StackTrace st) => _onPlaybackError(e),
-    );
+    // just_audio no pasa los errores por este flujo (los traga el canal nativo): los avisa
+    // dentro del evento y salen por errorStream.
+    _player.playbackEventStream.listen((_) => _broadcast(), onError: (Object e, StackTrace st) {});
+    _player.errorStream.listen(_onPlaybackError);
     _player.playingStream.listen((_) => _broadcast());
     _player.processingStateStream.listen((s) {
       if (s == ProcessingState.completed) _onCompleted();
@@ -541,7 +551,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
         initialPosition: startAt,
       );
       if (token != _loadToken) return;
-      debugPrint('DRTIME ${t.id}: enlace $resolvedAt ms, cargar ${sw.elapsedMilliseconds - resolvedAt} ms (${source.name})');
+      if (_diag) debugPrint('DRTIME enlace $resolvedAt ms, cargar ${sw.elapsedMilliseconds - resolvedAt} ms (${source.name})');
       _startedOk(t, token, sw, source, offline: false);
     } catch (e) {
       if (token != _loadToken) return;
@@ -558,6 +568,8 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       }
       preparing.add(null);
       _wantPlay = false;
+      // Un fallo en plena reproducción deja _player.playing en true: se pausa para que el botón diga "reproducir".
+      unawaited(_player.pause());
       _broadcast();
       errors.add(l10n.playerPlayError(t.title, '$e'));
       debugPrint('DRTIME error ${t.id}: $e');
@@ -587,6 +599,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _startedOk(Track t, int token, Stopwatch sw, StreamSource source, {required bool offline}) {
+    _startedToken = token;
     preparing.add(null);
     if (_sessionTrack?.id != t.id) {
       _sessionTrack = t;
@@ -671,6 +684,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
           : AudioSource.uri(uri);
       await _player.setAudioSource(source).timeout(const Duration(seconds: 15));
       if (token != _loadToken) return;
+      _startedToken = token;
       preparing.add(null);
       if (_wantPlay) {
         unawaited(_player.play());
@@ -828,9 +842,16 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  /// Solo para las pruebas de diagnóstico: simula un error de reproducción.
+  void debugPlaybackError(Object e) => _onPlaybackError(e);
+
   /// Error en plena reproducción (p. ej. el enlace caducó): se recupera una vez
   /// desde la misma posición con un enlace nuevo.
   void _onPlaybackError(Object e) {
+    // Al reemplazar una fuente just_audio avisa "Connection aborted": no es un fallo.
+    if (e is PlayerException && e.code == _abortCode) return;
+    // Solo errores de una fuente que ya sonó (los de una carga en curso los resuelve quien la carga).
+    if (_startedToken != _loadToken) return;
     if (isRadio) {
       debugPrint('DRRADIO error durante la reproducción: $e');
       _reconnectRadio();
@@ -839,13 +860,22 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     final t = current;
     if (t == null || preparing.value != null) return;
     debugPrint('DRTIME error durante la reproducción ${t.id}: $e');
-    if (t.isYoutube && _library.localUri(t.id) == null && !_engineRetried && YoutubeRepository.isEngineError(e)) {
+    // El enlace caducó o YouTube lo rechazó (403): suele arreglarse actualizando yt-dlp. Un corte de
+    // red ("Source error" a secas) solo pide un enlace nuevo.
+    final rejected = '$e'.contains('403') || '$e'.contains('Response code');
+    if (t.isYoutube && _library.localUri(t.id) == null && !_engineRetried && rejected) {
       final pos = _player.position;
       final token = ++_loadToken;
       unawaited(_retryAfterEngineUpdate(t, token, Stopwatch()..start(), startAt: pos));
       return;
     }
     if (_retried) {
+      // Si la reproducción se cortó de verdad (idle), el botón debe decir "reproducir".
+      if (_player.processingState == ProcessingState.idle) {
+        _wantPlay = false;
+        unawaited(_player.pause());
+        _broadcast();
+      }
       errors.add(l10n.playerInterrupted(t.title));
       return;
     }
@@ -877,6 +907,17 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     if (_player.audioSource == null && current != null) return _playIndex(_index);
+    final cur = current;
+    if (cur != null && _player.processingState == ProcessingState.idle) {
+      // La reproducción se cortó por un error (p. ej. sin internet): se vuelve a cargar desde donde iba.
+      final pos = _player.position;
+      final token = ++_loadToken;
+      _retried = false;
+      _engineRetried = false;
+      preparing.add(Preparing(cur, DateTime.now()));
+      _broadcast();
+      return _loadAndPlay(cur, token, Stopwatch()..start(), startAt: pos);
+    }
     await _player.play();
   }
 

@@ -41,6 +41,7 @@ import 'dev/autotest_hojas.dart';
 import 'dev/autotest_lang.dart';
 import 'dev/autotest_f5.dart';
 import 'dev/autotest_capturas.dart';
+import 'dev/autotest_errores.dart';
 import 'dev/autotest_logo.dart';
 import 'dev/autotest_medir.dart';
 import 'dev/autotest_rapido.dart';
@@ -69,7 +70,7 @@ Future<void> main() async {
     for (final k in ['settings.legalAccepted', 'settings.batteryPromptShown']) k: prefs.getBool(k) ?? false,
   };
   final savedRecent = prefs.getStringList('search.recent');
-  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled || f5TestEnabled || cdTestEnabled || langTestEnabled || sheetsTestEnabled || fondoTestEnabled || generosTestEnabled || medirTestEnabled) {
+  if (autotestEnabled || f2TestEnabled || f3TestEnabled || f4TestEnabled || recoTestEnabled || extrasTestEnabled || f5TestEnabled || cdTestEnabled || langTestEnabled || sheetsTestEnabled || fondoTestEnabled || generosTestEnabled || medirTestEnabled || erroresTestEnabled) {
     // La prueba automática no debe abrir los diálogos de primera vez.
     await prefs.setBool('settings.legalAccepted', true);
     await prefs.setBool('settings.batteryPromptShown', true);
@@ -100,7 +101,7 @@ Future<void> main() async {
   unawaited(() async {
     if (await localMusic.hasPermission()) library.setLocalSongs(await localMusic.scan());
     // Géneros automáticos: después de leer la música del celular, en segundo plano.
-    if (!autotestEnabled && !fondoTestEnabled && !generosTestEnabled && !medirTestEnabled) genreFinder.start(library);
+    if (!autotestEnabled && !fondoTestEnabled && !generosTestEnabled && !medirTestEnabled && !erroresTestEnabled) genreFinder.start(library);
   }().catchError((Object e) => debugPrint('música local: $e')));
   genreFinder.enabled = () => prefs.getBool(AppSettingsNotifier.kAutoGenres) ?? true;
   final radio = RadioRepository(library.database);
@@ -188,6 +189,8 @@ Future<void> main() async {
     unawaited(runCapturasTest(handler, repo));
   } else if (releaseTestEnabled) {
     unawaited(runReleaseTest(handler, repo, library, recommender, radioApi, lyrics));
+  } else if (erroresTestEnabled) {
+    unawaited(runErroresTest(handler, repo, radioApi));
   } else if (medirTestEnabled) {
     unawaited(runMedirTest(handler, repo));
   } else if (logoTestEnabled) {
