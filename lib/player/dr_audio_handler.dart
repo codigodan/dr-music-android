@@ -535,11 +535,13 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     try {
       final (stream, source) = await _repo.resolve(t.id);
       if (token != _loadToken) return;
+      final resolvedAt = sw.elapsedMilliseconds;
       await _player.setAudioSource(
         AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
         initialPosition: startAt,
       );
       if (token != _loadToken) return;
+      debugPrint('DRTIME ${t.id}: enlace $resolvedAt ms, cargar ${sw.elapsedMilliseconds - resolvedAt} ms (${source.name})');
       _startedOk(t, token, sw, source, offline: false);
     } catch (e) {
       if (token != _loadToken) return;
