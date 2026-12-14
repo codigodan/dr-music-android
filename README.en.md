@@ -161,6 +161,16 @@ flutter build apk --release # final APK (arm64-v8a only)
 
 </details>
 
+## 💡 Ideas for future versions
+
+Ideas noted down, with no date and no commitment (1.0.4 is the last release with new features for a while):
+
+- Selectable audio quality (automatic, normal, high, data saver).
+- Data saver mode.
+- An option to not download covers.
+- A volume booster with a safe limit.
+- Better lyrics for the songs where none are found.
+
 ## 📄 License
 
 © 2026 Código Dan. Released under the

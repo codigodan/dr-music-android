@@ -161,6 +161,16 @@ flutter build apk --release # APK final (solo arm64-v8a)
 
 </details>
 
+## 💡 Ideas para próximas versiones
+
+Ideas anotadas, sin fecha y sin compromiso (la 1.0.4 es la última con funciones nuevas por un tiempo):
+
+- Calidad de audio elegible (automática, normal, alta, ahorro).
+- Modo ahorro de datos.
+- Opción para no descargar carátulas.
+- Amplificador de volumen con límite seguro.
+- Mejoras en las letras para los casos que no se encuentren.
+
 ## 📄 Licencia
 
 © 2026 Código Dan. Distribuido bajo la licencia

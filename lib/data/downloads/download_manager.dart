@@ -103,7 +103,9 @@ class DownloadManager extends ChangeNotifier {
   Future<void> cancel(String id) async {
     final t = _tasks.remove(id);
     if (t == null) return;
-    if (t.status == DownloadStatus.downloading || t.status == DownloadStatus.processing) {
+    if (t.status == DownloadStatus.downloading ||
+        t.status == DownloadStatus.processing ||
+        t.status == DownloadStatus.updatingEngine) {
       _cancelled.add(id);
       await _yt.cancelDownload(id);
     }

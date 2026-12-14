@@ -107,7 +107,8 @@ class FilesBridge(private val activity: Activity, messenger: BinaryMessenger) :
                     uri.lastPathSegment?.substringAfterLast('/') ?: "copia"
                 } else {
                     activity.contentResolver.openInputStream(uri)!!.use { input ->
-                        val bytes = input.readBytes()
+                        // Se lee como mucho MAX_BYTES + 1: un archivo enorme no llena la memoria.
+                        val bytes = readLimited(input, MAX_BYTES + 1)
                         if (bytes.size > MAX_BYTES) throw IllegalArgumentException("El archivo es demasiado grande")
                         String(bytes)
                     }
@@ -118,6 +119,18 @@ class FilesBridge(private val activity: Activity, messenger: BinaryMessenger) :
             }
         }
         return true
+    }
+
+    /** Lee hasta [limit] bytes (sin cargar el resto del archivo). */
+    private fun readLimited(input: java.io.InputStream, limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (out.size() < limit) {
+            val n = input.read(buf, 0, minOf(buf.size, limit - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     companion object {

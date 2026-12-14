@@ -15,6 +15,7 @@ import '../data/radio/radio_station.dart';
 import '../data/recommendations/recommender.dart';
 import '../data/youtube/youtube_repository.dart';
 import '../l10n/l10n.dart';
+import 'queue_utils.dart';
 
 /// Canción que se está preparando (resolviendo su enlace con yt-dlp).
 class Preparing {
@@ -415,7 +416,7 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> removeQueueItemAt(int index) async {
     if (index == _index || index < 0 || index >= _tracks.length) return;
     final t = _tracks.removeAt(index);
-    _original.remove(t);
+    removeTrack(_original, t);
     if (index < _index) _index--;
     if (index < _autoFrom) _autoFrom--;
     _publishQueue();
@@ -464,13 +465,13 @@ class DrAudioHandler extends BaseAudioHandler with SeekHandler {
     if (shuffleMode == AudioServiceShuffleMode.all) {
       // Fisher-Yates con la canción actual primero (como en el escritorio).
       final rest = List.of(_tracks);
-      if (cur != null) rest.remove(cur);
+      if (cur != null) removeTrack(rest, cur);
       rest.shuffle(_rng);
       _tracks = [?cur, ...rest];
       _index = cur == null ? -1 : 0;
     } else {
       _tracks = List.of(_original);
-      _index = cur == null ? -1 : _tracks.indexOf(cur);
+      _index = cur == null ? -1 : indexOfTrack(_tracks, cur);
     }
     playbackState.add(playbackState.value.copyWith(shuffleMode: shuffleMode));
     _publishQueue();
