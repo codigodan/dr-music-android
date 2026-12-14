@@ -15,6 +15,9 @@ class LocalMusic {
   /// Cuándo llegó cada archivo al celular (para ordenar por "recién agregadas").
   final addedAt = <String, DateTime>{};
 
+  /// Carpeta de cada archivo (ruta completa, p. ej. "Music/Salsa"); se llena al leer la música.
+  final folders = <String, String>{};
+
   /// Permiso para leer audio: READ_MEDIA_AUDIO en Android 13+, almacenamiento antes.
   Future<Permission> _permission() async {
     final audio = await Permission.audio.status;
@@ -43,6 +46,7 @@ class LocalMusic {
   /// Lista las canciones del celular (sin las descargas de la app).
   Future<List<Track>> scan() async {
     final rows = await _channel.invokeListMethod<Map>('scan') ?? const [];
+    folders.clear();
     return [for (final r in rows) _toTrack(r.cast<String, Object?>())];
   }
 
@@ -67,6 +71,8 @@ class LocalMusic {
     final ms = (r['durationMs'] as num?)?.toInt();
     final added = (r['addedAt'] as num?)?.toInt();
     if (added != null) addedAt['${Track.localPrefix}${r['id']}'] = DateTime.fromMillisecondsSinceEpoch(added);
+    final path = (r['folderPath'] as String?)?.trim();
+    if (path != null && path.isNotEmpty) folders['${Track.localPrefix}${r['id']}'] = path;
     return Track(
       id: '${Track.localPrefix}${r['id']}',
       title: title,

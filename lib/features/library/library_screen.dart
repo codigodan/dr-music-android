@@ -12,6 +12,7 @@ import '../../player/player_providers.dart';
 import '../../widgets/playlist_picker.dart';
 import 'collection_screens.dart';
 import 'collection_widgets.dart';
+import 'folders_screen.dart';
 import 'library_filter_bar.dart';
 
 /// Biblioteca: Tus me gusta, Descargas, En tu celular, Historial, listas, artistas, álbumes y géneros.
@@ -150,6 +151,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             title: context.l10n.libOnPhone,
             trailing: '${lib.offlineSongs.length}',
             onTap: () => context.push('/biblioteca/celular'),
+          ),
+          _Row(
+            icon: LucideIcons.folder,
+            title: context.l10n.libFolders,
+            trailing: '${folderCount(ref)}',
+            onTap: () => context.push('/biblioteca/carpetas'),
           ),
           _Row(icon: LucideIcons.history, title: context.l10n.histTitle, onTap: () => context.push('/biblioteca/historial')),
           _Row(

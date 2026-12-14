@@ -728,6 +728,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libNew => 'New';
 
   @override
+  String get libFolders => 'Folders';
+
+  @override
+  String get collFolder => 'Folder';
+
+  @override
   String get libOnPhone => 'On your phone';
 
   @override

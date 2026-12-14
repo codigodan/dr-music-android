@@ -727,6 +727,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get libNew => 'Nova';
 
   @override
+  String get libFolders => 'Pastas';
+
+  @override
+  String get collFolder => 'Pasta';
+
+  @override
   String get libOnPhone => 'No seu celular';
 
   @override

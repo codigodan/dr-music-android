@@ -194,6 +194,8 @@
   "libListSubtitle": "Playlist · {songs}",
   "libListsEmpty": "Create a playlist with \"New\" or from the ⋮ menu of any song.",
   "libNew": "New",
+  "libFolders": "Folders",
+  "collFolder": "Folder",
   "libOnPhone": "On your phone",
   "libOpenSettings": "Open settings",
   "libPermBlocked": "Android blocked the permission. Open the app settings, go to Permissions and turn on \"Music and audio\".",

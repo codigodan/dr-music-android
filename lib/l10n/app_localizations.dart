@@ -1264,6 +1264,18 @@ abstract class AppLocalizations {
   /// **'Nueva'**
   String get libNew;
 
+  /// No description provided for @libFolders.
+  ///
+  /// In es, this message translates to:
+  /// **'Carpetas'**
+  String get libFolders;
+
+  /// No description provided for @collFolder.
+  ///
+  /// In es, this message translates to:
+  /// **'Carpeta'**
+  String get collFolder;
+
   /// No description provided for @libOnPhone.
   ///
   /// In es, this message translates to:

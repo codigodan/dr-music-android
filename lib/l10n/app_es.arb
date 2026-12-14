@@ -486,6 +486,8 @@
   },
   "libListsEmpty": "Crea una lista con \"Nueva\" o desde el menú ⋮ de cualquier canción.",
   "libNew": "Nueva",
+  "libFolders": "Carpetas",
+  "collFolder": "Carpeta",
   "libOnPhone": "En tu celular",
   "libOpenSettings": "Abrir ajustes",
   "libPermBlocked": "Android bloqueó el permiso. Abre los ajustes de la app, entra a Permisos y activa \"Música y audio\".",

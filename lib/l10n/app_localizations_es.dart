@@ -722,6 +722,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get libNew => 'Nueva';
 
   @override
+  String get libFolders => 'Carpetas';
+
+  @override
+  String get collFolder => 'Carpeta';
+
+  @override
   String get libOnPhone => 'En tu celular';
 
   @override

@@ -194,6 +194,8 @@
   "libListSubtitle": "Playlist · {songs}",
   "libListsEmpty": "Crie uma playlist com \"Nova\" ou pelo menu ⋮ de qualquer música.",
   "libNew": "Nova",
+  "libFolders": "Pastas",
+  "collFolder": "Pasta",
   "libOnPhone": "No seu celular",
   "libOpenSettings": "Abrir configurações",
   "libPermBlocked": "O Android bloqueou a permissão. Abra as configurações do app, entre em Permissões e ative \"Música e áudio\".",

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/home/home_screen.dart';
 import '../features/library/collection_screens.dart';
 import '../features/library/downloads_screen.dart';
+import '../features/library/folders_screen.dart';
 import '../features/library/history_screen.dart';
 import '../features/library/library_screen.dart';
 import '../data/library/library_filter.dart';
@@ -120,6 +121,11 @@ final appRouter = GoRouter(
               GoRoute(path: 'megusta', builder: (_, _) => const LikedScreen()),
               GoRoute(path: 'descargas', builder: (_, _) => const DownloadsScreen()),
               GoRoute(path: 'celular', builder: (_, _) => const PhoneMusicScreen()),
+              GoRoute(
+                path: 'carpetas',
+                builder: (_, _) => const FoldersScreen(),
+                routes: [GoRoute(path: 'ver', builder: (_, s) => FolderScreen(path: s.uri.queryParameters['ruta'] ?? ''))],
+              ),
               GoRoute(path: 'historial', builder: (_, _) => const HistoryScreen()),
               GoRoute(path: 'lista/:id', builder: (_, s) => PlaylistScreen(id: int.parse(s.pathParameters['id']!))),
               GoRoute(

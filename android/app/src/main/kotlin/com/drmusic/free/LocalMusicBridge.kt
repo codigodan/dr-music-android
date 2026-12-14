@@ -87,14 +87,18 @@ class LocalMusicBridge(private val context: Context, messenger: BinaryMessenger)
                     "addedAt" to c.getLong(5) * 1000,
                     "fileName" to c.getString(6),
                     // Carpeta del archivo: RELATIVE_PATH es "Music/Album/"; DATA es la ruta completa.
-                    "folder" to (if (hasPath) path.trimEnd('/') else path.substringBeforeLast('/'))
-                        .substringAfterLast('/'),
+                    "folder" to folderPath(path, hasPath).substringAfterLast('/'),
+                    // Ruta completa de la carpeta (distingue dos carpetas con el mismo nombre).
+                    "folderPath" to folderPath(path, hasPath),
                     "genre" to (if (hasGenre) c.getString(8) else null),
                 )
             }
         }
         return out
     }
+
+    private fun folderPath(path: String, hasPath: Boolean): String =
+        if (hasPath) path.trimEnd('/') else path.substringBeforeLast('/')
 
     /**
      * Notas de voz y grabaciones: Android las marca a veces como "música" (p. ej. las de
