@@ -56,11 +56,14 @@ class FilesBridge(private val activity: Activity, messenger: BinaryMessenger) :
             "embedCovers" -> {
                 @Suppress("UNCHECKED_CAST")
                 val items = (call.argument<List<Map<String, String>>>("items") ?: emptyList())
-                if (items.isEmpty()) {
+                // Con un respaldo pendiente (la app se cerró a mitad de una escritura) se pide permiso también
+                // para ese archivo, aunque no haya carátulas nuevas, para poder restaurarlo.
+                val uris = (items.map { Uri.parse(it["uri"]) } + embedder.pendingUris()).distinct()
+                if (uris.isEmpty()) {
                     result.success(mapOf("ok" to 0, "failed" to emptyList<Any>()))
                     return
                 }
-                val request = embedder.writeRequest(items.map { Uri.parse(it["uri"]) })
+                val request = embedder.writeRequest(uris)
                 pending = result
                 pendingCovers = items
                 if (request == null) {
