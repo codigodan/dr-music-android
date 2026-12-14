@@ -170,6 +170,7 @@ Ideas anotadas, sin fecha y sin compromiso (la 1.0.4 es la última con funciones
 - Opción para no descargar carátulas.
 - Amplificador de volumen con límite seguro.
 - Mejoras en las letras para los casos que no se encuentren.
+- Recordar la cola al cerrar la app y, al abrirla con Wi-Fi, preparar en segundo plano el enlace de la canción que estaba sonando para que arranque más rápido.
 
 ## 📄 Licencia
 

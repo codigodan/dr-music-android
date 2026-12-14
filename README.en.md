@@ -170,6 +170,7 @@ Ideas noted down, with no date and no commitment (1.0.4 is the last release with
 - An option to not download covers.
 - A volume booster with a safe limit.
 - Better lyrics for the songs where none are found.
+- Remember the queue when the app is closed and, on Wi-Fi, prepare the link of the song that was playing in the background so it starts faster.
 
 ## 📄 License
 
